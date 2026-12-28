@@ -119,7 +119,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 ## Main features
 
 - **Kaaval Thunai (காவல் துணை, "guardian companion")**: a help chatbot in the bottom-right corner for visitors and citizens (staff don't see it). It explains how to use the website: reporting, attaching files, tracking a case, answering a clarification, signing in. It replies in English, Tamil or Tanglish and offers follow-up question chips. It runs on the same Gemini key (`POST /api/help/chat`, no sign-in, rate-limited) and never receives case data. Fixed guards, independent of the model, warn against sharing OTPs, PINs or passwords, and point real victims to the 1930 helpline and cybercrime.gov.in. In `AI_MODE=local` it answers from a small built-in FAQ, labelled "Local demo".
-- **Citizen view**: chat intake in Tamil, English or Tanglish next to an autosaved form, with suggestions to apply or dismiss. File upload, a synthetic-data confirmation, status tracking with history, replies to clarification questions, and a downloadable acknowledgement. Tamil/English switch, larger text and high contrast on every page.
+- **Citizen view**: chat intake in Tamil, English or Tanglish next to a form, with suggestions to apply or dismiss. **The draft saves itself on the server** as the citizen types (shown as "Draft saved · time"): every field, their own words, the writing language, and attached files, which upload as soon as they are chosen. Edits made just before leaving the page are still sent. A **Draft in progress** card on My submissions offers Continue and Delete, and the form has a Delete draft button. A synthetic-data confirmation, status tracking with history, replies to clarification questions, and a downloadable acknowledgement. Tamil/English switch, larger text and high contrast on every page.
 - **Investigator workspace**, with these tabs:
   - Overview: reported loss, net outflow and the difference, plus **Show calculation** and the items still needing review.
   - Evidence: each file's extracted values, with accept, correct or reject (a reason is required) and retry or cancel for analysis.
@@ -134,7 +134,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `cd backend; python -m pytest -q` | **50 passed** |
+| Backend tests | `cd backend; python -m pytest -q` | **52 passed** |
 | Backend lint | `python -m ruff check .` | All checks passed |
 | UI typecheck + build | `cd frontend; npm run build` (`tsc && vite build`) | Succeeds |
 | UI against the live API | Adapter script in the browser: citizen intake and submission with a file, Gemini extraction, field accept and correct, notes, clarification round trip, Ask with sources, report submit, return, resubmit, approve, PDF export | All steps passed |

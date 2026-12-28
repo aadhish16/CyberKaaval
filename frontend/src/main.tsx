@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ShieldCheck,
@@ -27,12 +27,14 @@ import {
   Clock3,
   Files,
   Plus,
+  Trash2,
+  PencilLine,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
 import { LinkGraph } from "./LinkGraph";
 import { HelpBot } from "./HelpBot";
-import { api, type Summary, type Detail } from "./api";
+import { api, flushDraft, type Summary, type Detail, type DraftFile } from "./api";
 
 const money = (p: number | null) =>
   p == null
@@ -53,6 +55,8 @@ const tabIcons: Record<string, typeof Files> = {
   Reports: ListChecks,
   Activity: History,
 };
+type DraftCard = { id: number; category: string; text: string; files: number; updated: string };
+
 function App() {
   const [ta, lang] = useState(localStorage.lang === "ta");
   const [large, setLarge] = useState(false);
@@ -75,7 +79,8 @@ function App() {
     [status, state] = useState(""),
     [day, daySet] = useState(""),
     [category, cat] = useState(""),
-    [agent, assign] = useState("");
+    [agent, assign] = useState(""),
+    [draft, draftCard] = useState<DraftCard | null>(null);
   const role = sessionStorage.role as keyof typeof roles;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -98,7 +103,13 @@ function App() {
     }
   }
   async function all() {
-    items(await api<Summary[]>("/cases"));
+    const citizen = sessionStorage.role === "citizen";
+    const [cases, draft] = await Promise.all([
+      api<Summary[]>("/cases"),
+      citizen ? api<DraftCard | null>("/draft/summary").catch(() => null) : null,
+    ]);
+    items(cases);
+    draftCard(draft);
     go("list");
     select(undefined);
   }
@@ -470,6 +481,40 @@ function App() {
                   {t("Refresh", "புதுப்பி")}
                 </button>
               </div>
+              {role === "citizen" && draft && (
+                <article className="draft-card">
+                  <PencilLine />
+                  <div>
+                    <b>
+                      {t("Draft in progress", "நடப்பு வரைவு")}
+                      {draft.category && " · " + text(draft.category)}
+                    </b>
+                    <p>{draft.text || t("No description yet", "விவரம் இன்னும் இல்லை")}</p>
+                    <small>
+                      {t("Saved", "சேமிக்கப்பட்டது")}{" "}
+                      {new Date(draft.updated).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                      {draft.files > 0 && ` · ${draft.files} ${t(draft.files === 1 ? "file" : "files", "கோப்புகள்")}`}
+                    </small>
+                  </div>
+                  <button onClick={() => go("new")}>
+                    {t("Continue", "தொடர்")}
+                    <ArrowRight />
+                  </button>
+                  <button
+                    className="outline"
+                    aria-label={t("Delete draft", "வரைவை நீக்கு")}
+                    onClick={() => {
+                      if (!confirm(t("Delete this draft and its attached files? This cannot be undone.", "இந்த வரைவையும் இணைத்த கோப்புகளையும் நீக்கவா? இதைத் திரும்பப் பெற முடியாது."))) return;
+                      run(async () => {
+                        await api("/draft/delete");
+                        await all();
+                      });
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </article>
+              )}
               <article>
                 <div className="filters">
                   <input
@@ -555,6 +600,7 @@ function App() {
           {page === "new" && (
             <Intake
               {...{ t, run, open, busy, live: cfg.mode === "Live Gemini" }}
+              back={() => run(all)}
             />
           )}
           {page === "case" && c && (
@@ -620,42 +666,62 @@ const consent = () =>
   confirm(
     "Send these selected fictional inputs to Google Gemini? Do not include real personal data.",
   );
-function Intake({ t, run, open, live, busy }: Props) {
+function Intake({ t, run, open, live, busy, back }: Props & { back: () => void }) {
   const [d, set] = useState<Record<string, string>>({}),
     [ready, loaded] = useState(false),
-    [files, attach] = useState<File[]>([]),
+    [files, attach] = useState<DraftFile[]>([]),
+    [uploading, setUploading] = useState(false),
     [proposal, suggest] = useState<Record<string, string>>(),
     [review, check] = useState(false),
     [saved, save] = useState("");
+  // Autosave bookkeeping: the latest form values, and whether they still need saving.
+  const latest = useRef(d),
+    pending = useRef(false),
+    lastSaved = useRef("");
   useEffect(() => {
-    api<Record<string, string>>("/draft")
-      .then((x) => {
-        set({
+    Promise.all([api<Record<string, string>>("/draft"), api<DraftFile[]>("/draft/files")])
+      .then(([x, f]) => {
+        const start = {
           key: crypto.randomUUID(),
           category: "Other",
           language: localStorage.lang === "ta" ? "Tamil" : "English",
           ...x,
-        });
+        };
+        lastSaved.current = JSON.stringify(start);
+        set(start);
+        attach(f);
         loaded(true);
       })
       .catch((e) => save(String(e)));
   }, []);
   useEffect(() => {
-    if (!ready) return;
-    save("Saving…");
-    let active = true;
-    const timer = setTimeout(
-      () =>
-        api("/draft", d)
-          .then(() => active && save("Draft saved"))
-          .catch(() => save("Save failed")),
-      450,
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
+    latest.current = d;
+    if (!ready || JSON.stringify(d) === lastSaved.current) return;
+    pending.current = true;
+    save(t("Saving…", "சேமிக்கிறது…"));
+    const snapshot = JSON.stringify(d);
+    const timer = setTimeout(() => {
+      api("/draft", d)
+        .then(() => {
+          lastSaved.current = snapshot;
+          if (JSON.stringify(latest.current) === snapshot) {
+            pending.current = false;
+            save(t("Draft saved", "வரைவு சேமிக்கப்பட்டது") + " · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+          }
+        })
+        .catch((e) => save(t("Not saved", "சேமிக்கப்படவில்லை") + ": " + String(e).replace(/^Error:\s*/, "")));
+    }, 600);
+    return () => clearTimeout(timer);
   }, [d, ready]);
+  useEffect(() => {
+    // Leaving the form (All cases, sign out) or closing the tab must not drop the last edits.
+    const flush = () => pending.current && flushDraft(latest.current);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
   if (!ready) return <p>{saved || "Loading…"}</p>;
   function field(k: string, label: string, options?: string[]) {
     const props = {
@@ -684,16 +750,18 @@ function Intake({ t, run, open, live, busy }: Props) {
             type={k === "amount" ? "number" : "text"}
             step=".01"
             min="0"
+            onWheel={(e) => k === "amount" && e.currentTarget.blur()}
           />
         )}
       </label>
     );
   }
   function add(incoming: FileList | null) {
-    const all = [...files, ...Array.from(incoming || [])];
+    const picked = Array.from(incoming || []);
+    if (!picked.length) return;
     if (
-      all.length > 6 ||
-      all.some(
+      files.length + picked.length > 6 ||
+      picked.some(
         (f) =>
           f.size > 5000000 ||
           !f.size ||
@@ -701,13 +769,42 @@ function Intake({ t, run, open, live, busy }: Props) {
       )
     )
       return alert("Select up to six supported files under 5 MB each.");
-    attach(all);
+    const form = new FormData();
+    picked.forEach((f) => form.append("files", f));
+    setUploading(true);
+    save(t("Uploading files…", "கோப்புகள் பதிவேறுகின்றன…"));
+    api<DraftFile[]>("/draft/files", form)
+      .then((f) => {
+        attach(f);
+        save(t("Files saved to your draft", "கோப்புகள் வரைவில் சேமிக்கப்பட்டன"));
+      })
+      .catch((e) => {
+        save("");
+        alert(String(e).replace(/^Error:\s*/, ""));
+        api<DraftFile[]>("/draft/files").then(attach).catch(() => undefined);
+      })
+      .finally(() => setUploading(false));
+  }
+  function removeFile(sha: string) {
+    run(async () => attach(await api<DraftFile[]>("/draft/remove-file", { sha })));
+  }
+  function discard() {
+    if (!confirm(t("Delete this draft and its attached files? This cannot be undone.", "இந்த வரைவையும் இணைத்த கோப்புகளையும் நீக்கவா? இதைத் திரும்பப் பெற முடியாது."))) return;
+    pending.current = false;
+    run(async () => {
+      await api("/draft/delete");
+      back();
+    });
   }
   return (
     <>
       <div className="bar">
         <h2>{t("New complaint", "புதிய புகார்")}</h2>
-        {saved}
+        <span className="draft-status" aria-live="polite">{saved}</span>
+        <button type="button" className="outline" onClick={discard} disabled={busy}>
+          <Trash2 />
+          {t("Delete draft", "வரைவை நீக்கு")}
+        </button>
       </div>
       {!review ? (
         <>
@@ -827,21 +924,23 @@ function Intake({ t, run, open, live, busy }: Props) {
                 <input
                   type="file"
                   multiple
+                  disabled={uploading}
                   onChange={(e) => {
                     add(e.target.files);
                     e.target.value = "";
                   }}
                 />
               </label>
-              {files.map((f, i) => (
+              {uploading && <p>{t("Uploading…", "பதிவேறுகிறது…")}</p>}
+              {files.map((f) => (
                 <button
                   type="button"
                   className="line"
-                  key={i}
-                  onClick={() => attach(files.filter((_, j) => i !== j))}
+                  key={f.sha}
+                  onClick={() => removeFile(f.sha)}
                 >
-                  {f.type.startsWith("image/") && <Thumb file={f} />}
-                  {f.name} · Remove ×
+                  {f.mime.startsWith("image/") && <Thumb sha={f.sha} />}
+                  {f.name} · {t("Remove", "நீக்கு")} ×
                 </button>
               ))}
               <a href={base + "/demo/sample-pack"}>
@@ -877,7 +976,6 @@ function Intake({ t, run, open, live, busy }: Props) {
                       : null,
                   }),
                 );
-                files.forEach((f) => data.append("files", f));
                 const r = await api<{ id: string }>("/cases", data);
                 await open(r.id);
               });
@@ -905,13 +1003,17 @@ function Intake({ t, run, open, live, busy }: Props) {
     </>
   );
 }
-function Thumb({ file }: { file: File }) {
+function Thumb({ sha }: { sha: string }) {
   const [src, set] = useState("");
   useEffect(() => {
-    const url = URL.createObjectURL(file);
-    set(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    let url = "";
+    api<Blob>("/draft/files/" + sha, undefined, true)
+      .then((b) => set((url = URL.createObjectURL(b))))
+      .catch(() => undefined);
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [sha]);
   return src ? (
     <img
       alt=""

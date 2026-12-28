@@ -19,7 +19,7 @@ from ..security import (
     limiter,
     verify_password,
 )
-from ..serializers import user_out
+from ..serializers import iso, user_out
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -104,7 +104,7 @@ def logout(request: Request, response: Response, sess: AuthSession = Depends(get
 
 @router.get("/me")
 def me(sess: AuthSession = Depends(get_current_session)):
-    return {"user": user_out(sess.user), "csrf_token": sess.csrf_token, "expires_at": sess.expires_at.isoformat()}
+    return {"user": user_out(sess.user), "csrf_token": sess.csrf_token, "expires_at": iso(sess.expires_at)}
 
 
 class PrefsIn(BaseModel):

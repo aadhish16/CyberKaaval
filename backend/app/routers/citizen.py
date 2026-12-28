@@ -31,7 +31,7 @@ from ..services.storage import sanitize_filename, sha256_hex, sniff
 router = APIRouter(prefix="/api", tags=["citizen"])
 citizen = require_role("citizen")
 CATEGORIES = ("investment_fraud", "job_scam", "impersonation", "payment_dispute", "harassment", "other")
-DRAFT_FIELDS = ("category", "incident_date", "incident_time", "description", "amount", "currency", "platform", "preferred_language", "city")
+DRAFT_FIELDS = ("category", "incident_date", "incident_time", "description", "amount", "currency", "platform", "preferred_language", "city", "original_text", "writing_language")
 
 
 class DraftPatch(BaseModel):
@@ -44,6 +44,9 @@ class DraftPatch(BaseModel):
     platform: str | None = Field(default=None, max_length=80)
     preferred_language: str | None = Field(default=None, pattern="^(en|ta)$")
     city: str | None = Field(default=None, max_length=80)
+    # The citizen's own words before any suggestions, and the language they write in (English, Tamil, Tanglish).
+    original_text: str | None = Field(default=None, max_length=5000)
+    writing_language: str | None = Field(default=None, max_length=20)
     synthetic_confirmed: bool | None = None
 
 

@@ -39,6 +39,22 @@ def test_citizen_intake_to_tracking(client):
     assert client.get(f"/api/cases/{s1['case_ref']}", headers=hi).status_code == 200
 
 
+def test_draft_keeps_original_text_language_and_files(client):
+    """Everything on the complaint form survives leaving the page: text, language and attached files."""
+    h = login(client, "citizen")
+    d = client.post("/api/drafts", headers=h).json()
+    words = "Oru Telegram group la join panna sonnanga. ₹2,000 anupinen."
+    r = client.patch(f"/api/drafts/{d['id']}", headers=h, json={"original_text": words, "writing_language": "Tanglish", "description": "Paid a fee."})
+    assert r.status_code == 200
+    up = client.post(f"/api/drafts/{d['id']}/files", headers=h, files=[("files", ("note.txt", b"fictional receipt DEMO-77", "text/plain"))])
+    assert up.json()["results"][0]["ok"] is True
+    again = client.get(f"/api/drafts/{d['id']}", headers=h).json()
+    assert again["fields"]["original_text"] == words and again["fields"]["writing_language"] == "Tanglish"
+    assert [a["filename"] for a in again["attachments"]] == ["note.txt"]
+    assert client.patch(f"/api/drafts/{d['id']}", headers=h, json={"original_text": "x" * 5001}).status_code == 422
+    client.delete(f"/api/drafts/{d['id']}", headers=h)
+
+
 def test_citizen_deletes_draft_with_chat_and_files(client, db):
     from app.models import ChatThread, ComplaintDraft
 
@@ -154,3 +170,13 @@ def test_worker_restart_resumes(client, db):
     assert job.status == "done" and ev.state == "done"
     h = login(client, "investigator")
     assert client.get(f"/api/cases/{ref}", headers=h).json()["totals"]["movement_count"] == 4  # idempotent, no duplicates
+
+
+def test_timestamps_carry_utc_offset(client):
+    """Browsers read a bare ISO timestamp as local time; every API time must say it is UTC."""
+    h = login(client, "citizen")
+    d = client.post("/api/drafts", headers=h).json()
+    assert d["updated_at"].endswith("+00:00")
+    again = client.get(f"/api/drafts/{d['id']}", headers=h).json()  # read back from SQLite
+    assert again["updated_at"].endswith("+00:00")
+    client.delete(f"/api/drafts/{d['id']}", headers=h)

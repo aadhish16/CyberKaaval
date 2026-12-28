@@ -88,7 +88,7 @@ async function http<T = Json>(
   method: string,
   path: string,
   body?: object | FormData,
-  opts: { blob?: boolean; signal?: AbortSignal } = {},
+  opts: { blob?: boolean; signal?: AbortSignal; keepalive?: boolean } = {},
 ): Promise<T> {
   const headers = new Headers();
   if (sessionStorage.token) headers.set("Authorization", "Bearer " + sessionStorage.token);
@@ -97,6 +97,7 @@ async function http<T = Json>(
     method,
     headers,
     signal: opts.signal,
+    keepalive: opts.keepalive,
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
   if (r.status === 401 && !path.startsWith("/auth/")) {
@@ -232,6 +233,7 @@ async function session(body: Json) {
       await post("/auth/register", { email, name: username + " (fictional)", password: body.password, preferred_language: localStorage.lang === "ta" ? "ta" : "en" });
     res = await post("/auth/login", { email, password: body.password });
   }
+  sessionStorage.removeItem("draftId"); // a cached draft id belongs to whoever was signed in before
   return { token: res.token, role: uiRole(res.user, body.role), account: res.user.email, name: res.user.name };
 }
 
@@ -607,6 +609,17 @@ async function draftId(): Promise<number> {
   sessionStorage.draftId = String(d.id);
   return d.id;
 }
+/** Runs fn with the current draft id. If that draft is gone (deleted or already submitted
+ *  in another tab), forgets the cached id and retries once with the citizen's current draft. */
+async function withDraft<T>(fn: (id: number) => Promise<T>): Promise<T> {
+  try {
+    return await fn(await draftId());
+  } catch (e) {
+    if (!(e instanceof HttpError) || ![404, 409].includes(e.status)) throw e;
+    sessionStorage.removeItem("draftId");
+    return fn(await draftId());
+  }
+}
 function draftPatch(d: Record<string, string>) {
   return {
     category: categoryKey(d.category || "Other"),
@@ -615,26 +628,75 @@ function draftPatch(d: Record<string, string>) {
     amount: d.amount ? String(d.amount) : null,
     platform: d.platform ? d.platform.slice(0, 80) : null,
     preferred_language: LANG_TO(d.language),
+    original_text: d.original ? d.original.slice(0, 5000) : null,
+    writing_language: d.language || null,
   };
 }
 async function loadDraft() {
-  const id = await draftId();
-  const d = await get(`/drafts/${id}`);
-  const f = d.fields || {};
-  const extras = JSON.parse(localStorage.getItem(extrasKey(id)) || "{}");
-  const out: Record<string, string> = { ...extras };
-  if (f.category) out.category = categoryLabel(f.category);
-  if (f.description) out.description = f.description;
-  if (f.amount) out.amount = String(f.amount);
-  if (f.platform) out.platform = f.platform;
-  if (f.incident_date && !out.when) out.when = f.incident_date;
-  if (f.preferred_language && !out.language) out.language = f.preferred_language === "ta" ? "Tamil" : "English";
-  return out;
+  return withDraft(async (id) => {
+    const d = await get(`/drafts/${id}`);
+    const f = d.fields || {};
+    const out: Record<string, string> = {};
+    const key = JSON.parse(localStorage.getItem(extrasKey(id)) || "{}").key;
+    if (key) out.key = key;
+    if (f.category) out.category = categoryLabel(f.category);
+    if (f.description) out.description = f.description;
+    if (f.amount) out.amount = String(f.amount);
+    if (f.platform) out.platform = f.platform;
+    if (f.incident_date) out.when = f.incident_date;
+    if (f.original_text) out.original = f.original_text;
+    if (f.writing_language) out.language = f.writing_language;
+    else if (f.preferred_language) out.language = f.preferred_language === "ta" ? "Tamil" : "English";
+    return out;
+  });
 }
 async function saveDraft(d: Record<string, string>) {
-  const id = await draftId();
-  localStorage.setItem(extrasKey(id), JSON.stringify({ key: d.key, original: d.original, language: d.language, when: d.when }));
-  return patch(`/drafts/${id}`, draftPatch(d));
+  return withDraft(async (id) => {
+    localStorage.setItem(extrasKey(id), JSON.stringify({ key: d.key }));
+    return patch(`/drafts/${id}`, draftPatch(d));
+  });
+}
+/** Last-chance save while the page is closing: a keepalive request outlives the page. */
+export function flushDraft(d: Record<string, string>) {
+  const id = sessionStorage.draftId;
+  if (!id) return;
+  http("PATCH", `/drafts/${id}`, draftPatch(d), { keepalive: true }).catch(() => undefined);
+}
+
+export type DraftFile = { sha: string; name: string; size: number; mime: string };
+const draftFiles = (d: Json): DraftFile[] =>
+  (d.attachments || []).map((a: Json) => ({ sha: a.sha256, name: a.filename, size: a.size, mime: a.mime }));
+async function uploadDraftFiles(form: FormData) {
+  return withDraft(async (id) => {
+    const r = await post(`/drafts/${id}/files`, form);
+    const bad = (r.results || []).filter((x: Json) => !x.ok);
+    if (bad.length) throw new Error(bad.map((x: Json) => `${x.filename}: ${x.error?.message || "rejected"}`).join(" "));
+    return draftFiles(r.draft);
+  });
+}
+/** The citizen's unsubmitted draft for the "Draft in progress" card, without creating one. */
+async function draftSummary() {
+  const list = await get<Json[]>("/drafts");
+  const d = list[0];
+  if (!d) return null;
+  const f = d.fields || {};
+  const touched = f.description || f.original_text || f.platform || f.amount || f.incident_date || (d.attachments || []).length;
+  if (!touched) return null;
+  sessionStorage.draftId = String(d.id);
+  return {
+    id: d.id,
+    category: f.category ? categoryLabel(f.category) : "",
+    text: (f.description || f.original_text || "").slice(0, 140),
+    files: (d.attachments || []).length,
+    updated: d.updated_at,
+  };
+}
+async function deleteDraft() {
+  const id = sessionStorage.draftId || (await get<Json[]>("/drafts"))[0]?.id;
+  if (id) await del(`/drafts/${id}`);
+  if (id) localStorage.removeItem(extrasKey(id));
+  sessionStorage.removeItem("draftId");
+  return null;
 }
 async function intake(b: Json) {
   const id = await draftId();
@@ -693,6 +755,12 @@ async function route(path: string, b: Json, binary: boolean, signal?: AbortSigna
     return null;
   }
   if (path === "/draft") return b ? saveDraft(b) : loadDraft();
+  if (path === "/draft/summary") return draftSummary();
+  if (path === "/draft/delete") return deleteDraft();
+  if (path === "/draft/files") return b instanceof FormData ? uploadDraftFiles(b) : withDraft(async (id) => draftFiles(await get(`/drafts/${id}`)));
+  if (path === "/draft/remove-file") return withDraft(async (id) => draftFiles(await del(`/drafts/${id}/files/${b.sha}`)));
+  const df = path.match(/^\/draft\/files\/([0-9a-f]+)$/);
+  if (df) return withDraft((id) => get(`/drafts/${id}/files/${df[1]}`, { blob: true }));
   if (path === "/intake") return intake(b);
   if (path === "/cases") return b instanceof FormData ? submitComplaint(b) : caseList();
 

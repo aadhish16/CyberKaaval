@@ -1098,3 +1098,46 @@ aside .bar {
     text-align: left;
   }
 }
+
+/* Citizen draft: card on My submissions and save status on the form */
+.draft-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-left: 4px solid var(--teal);
+}
+.draft-card > svg {
+  flex: none;
+  color: var(--teal);
+}
+.draft-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.draft-card b {
+  display: block;
+}
+.draft-card p {
+  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draft-card small {
+  color: var(--muted);
+  letter-spacing: 0;
+}
+.draft-status {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .draft-card {
+    flex-wrap: wrap;
+  }
+  .draft-card > div {
+    flex-basis: calc(100% - 40px);
+  }
+}

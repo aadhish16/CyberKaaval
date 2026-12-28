@@ -1,6 +1,7 @@
 """Plain-dict serializers so the JSON contract is explicit and stable for any frontend."""
 from __future__ import annotations
 
+from datetime import UTC
 from typing import Any
 
 from .models import Case, ChatMessage, ChatThread, Evidence, ExtractedField, Job, ReportVersion, TimelineEvent, User
@@ -9,7 +10,13 @@ from .services.reconcile import loc_label
 
 
 def iso(dt) -> str | None:
-    return dt.isoformat() if dt else None
+    """ISO 8601 with an explicit UTC offset. SQLite returns stored UTC times without a timezone,
+    and browsers read a bare timestamp as local time, which shifted every time shown by 5½ hours in IST."""
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.isoformat()
 
 
 def user_out(u: User) -> dict[str, Any]:
