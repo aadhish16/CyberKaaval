@@ -8,6 +8,10 @@ An investigator opens a complaint, two payment receipts, a bank statement and so
 
 *Last updated: 28 December 2026.*
 
+
+https://github.com/user-attachments/assets/1a3696a2-be64-49fb-9c3a-b4d60de249c8
+
+
 ---
 
 ## Repository layout: separate backend and frontend
