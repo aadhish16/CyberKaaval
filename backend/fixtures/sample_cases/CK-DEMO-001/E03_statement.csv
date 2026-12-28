@@ -1,0 +1,5 @@
+date,reference,direction,amount_inr,currency
+2026-12-11,DEMO-T01,debit,5000.00,INR
+2026-12-12,DEMO-T02,credit,6000.00,INR
+2026-12-14,DEMO-T03,debit,50000.00,INR
+2026-12-14,DEMO-T04,debit,25000.00,INR

@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 200
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008", "E741", "B904", "E501", "UP047"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

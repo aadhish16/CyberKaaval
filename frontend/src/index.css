@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", "Noto Sans Tamil", "Nirmala UI", system-ui, sans-serif;
+  --color-navy-950: #071426;
+  --color-navy-900: #0b1f3a;
+  --color-navy-800: #12305a;
+  --color-navy-700: #1b4178;
+  --color-teal-600: #0b7a75;
+  --color-teal-700: #09625e;
+  --color-teal-50: #e7f5f4;
+  --color-amber-50: #fff7e6;
+  --color-amber-500: #d98a00;
+  --color-amber-700: #8a5600;
+  --color-ink: #111827;
+  --color-muted: #5b6473;
+  --color-line: #dfe3ea;
+  --color-surface: #f6f7f9;
+}
+
+html { font-size: 16px; color-scheme: light; }
+/* React Flow 13 opts into light-dark(); this UI is light-only for legibility of evidence. */
+.react-flow { color-scheme: light; }
+html.text-large { font-size: 19px; }
+body { background: var(--color-surface); color: var(--color-ink); }
+
+html.high-contrast body { background: #fff; color: #000; }
+html.high-contrast .border, html.high-contrast .border-line { border-color: #000 !important; }
+html.high-contrast .text-muted { color: #000 !important; }
+
+:focus-visible { outline: 3px solid #0b7a75; outline-offset: 2px; }
+
+.tamil, :lang(ta) { line-height: 1.75; }
+
+/* react-flow base styles are imported in the graph component */

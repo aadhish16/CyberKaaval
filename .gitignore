@@ -1,0 +1,27 @@
+# secrets
+.env
+backend/.env
+frontend/.env.local
+
+# python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# runtime data (database, uploaded originals, rendered reports)
+backend/data/
+
+# node
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# local, not project source
+.claude/
+WhatsApp Image *.jpeg
+/*.pdf
+*.log
+
