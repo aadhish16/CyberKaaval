@@ -1,12 +1,12 @@
-# CyberKaaval · சைபர்காவல்
+﻿# CyberKaaval Â· à®šà¯ˆà®ªà®°à¯à®•à®¾à®µà®²à¯
 
 **A Gemini-powered cybercrime investigation assistant for Tamil and English. Demo, synthetic data only.**
 
-> **Demo · Synthetic data only · No official complaint is filed.** CyberKaaval is a hackathon prototype. It is not connected to any police, bank, messaging or payment system. Every person, account, reference and file in it is fictional. It does not score guilt. A person decides what goes into a report.
+> **Demo Â· Synthetic data only Â· No official complaint is filed.** CyberKaaval is a hackathon prototype. It is not connected to any police, bank, messaging or payment system. Every person, account, reference and file in it is fictional. It does not score guilt. A person decides what goes into a report.
 
-An investigator opens a complaint, two payment receipts, a bank statement and some chat screenshots. The complaint says ₹75,000 was lost, but the statement shows a net outflow of ₹74,000. **Which figure belongs in the report, and why?** CyberKaaval puts the evidence on one timeline and reconciles the money with integer arithmetic. It answers questions in Tamil, English or Tanglish, and every claim opens the exact page, row or message it came from.
+An investigator opens a complaint, two payment receipts, a bank statement and some chat screenshots. The complaint says â‚¹75,000 was lost, but the statement shows a net outflow of â‚¹74,000. **Which figure belongs in the report, and why?** CyberKaaval puts the evidence on one timeline and reconciles the money with integer arithmetic. It answers questions in Tamil, English or Tanglish, and every claim opens the exact page, row or message it came from.
 
-(This project was specified as "SAANDRU". It was renamed CyberKaaval: sample cases are `CK-DEMO-001` and `CK-DEMO-002`. The original concept README is kept at [docs/SAANDRU_README_original.md](docs/SAANDRU_README_original.md).)
+(This project was specified as "SAANDRU". It was renamed CyberKaaval: the sample case is `CK-DEMO-001`. The original concept README is kept at [docs/SAANDRU_README_original.md](docs/SAANDRU_README_original.md).)
 
 ---
 
@@ -14,7 +14,8 @@ An investigator opens a complaint, two payment receipts, a bank statement and so
 
 ```
 backend/    FastAPI + SQLAlchemy + Alembic + SQLite (FTS5) + Gemini. A self-contained REST API.
-frontend/   React 19 + Vite + TypeScript + Tailwind v4. One possible client of that API.
+frontend/   The main UI (React 19 + Vite + TypeScript). Its src/api.ts adapts the UI's calls to the REST API.
+frontend-classic/  The first UI (React 19 + Vite + Tailwind v4), kept as a second client of the same API.
 docs/       API guide, 3-minute demo script, experiments and measurements.
 compose.yaml   Two-container stack (API + nginx-served UI).
 ```
@@ -48,18 +49,16 @@ uvicorn app.main:app --port 8000
 # 2. Frontend (second terminal)
 cd frontend
 npm install
-npm run dev                        # http://localhost:5173  (proxies /api to :8000)
+npm run dev                        # http://localhost:3000  (proxies /api to :8000)
 ```
 
-Open http://localhost:5173 and choose **Explore sample case**, or sign in with a demo shortcut.
+Open http://localhost:3000 and choose **Explore sample case**, or sign in with a demo account. The classic UI still works against the same backend: `cd frontend-classic; npm install; npm run dev` (http://localhost:5173).
 
 | Demo account (fictional) | Email | Role |
 |---|---|---|
 | Arun K | `arun.citizen@demo.cyberkaaval.local` | Citizen (prefers Tamil) |
 | Meena S | `meena.investigator@demo.cyberkaaval.local` | Investigator, CK-DEMO-001 |
 | Ravi P | `ravi.reviewer@demo.cyberkaaval.local` | Reviewing officer |
-| Karthik R | `karthik.investigator@demo.cyberkaaval.local` | Investigator, CK-DEMO-002 only (isolation demo) |
-| Sample viewer | `sample.viewer@demo.cyberkaaval.local` | Read-only sample access |
 
 The password for all demo accounts is `demo-password-2026`. `python -m scripts.seed --reset` deletes **only** demo data and seeds it again.
 
@@ -90,7 +89,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 ## What the assistant may and may not say
 
 - **Money comes from code, never from the model.** All amounts are integer paise. Totals, net outflow and duplicate detection are computed deterministically (`backend/app/services/reconcile.py`). The model gets these totals as data.
-- **Every claim is checked before it is shown.** A citation must name evidence in *this* case at a location that exists, such as `E03 · rows 4-5`. Every amount in the claim must match the cited records or a computed total. Claims that fail are **withheld** and listed with the reason.
+- **Every claim is checked before it is shown.** A citation must name evidence in *this* case at a location that exists, such as `E03 Â· rows 4-5`. Every amount in the claim must match the cited records or a computed total. Claims that fail are **withheld** and listed with the reason.
 - **Claims are labelled** *Allegation* (what someone says), *Checked record*, *Calculation*, *Hypothesis* or *Gap*.
 - **It answers "insufficient" when the records cannot settle a question.** For example, "who controls the receiving account?" gets that answer.
 - Evidence text is fenced as untrusted data, so instructions hidden in a screenshot are not followed. The test variant `injection_chat.png` covers this.
@@ -106,19 +105,18 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
   - Link graph: solid lines are verified links and dashed lines are hypotheses, with an accessible table view.
   - Ask CyberKaaval: threads, citation chips that open the source panel, retry, stop, copy with citations, feedback, and add to report.
   - Reports and Activity.
-- **Review workflow**: Draft → Submitted → In review ⇄ Awaiting clarification → Pending approval → Approved for demo (or Returned). A reviewer cannot approve their own report, and an approval applies to one exact version (content hash). Reports are bilingual and rendered to PDF by headless Chromium, with "DRAFT · SYNTHETIC DATA" on every page.
+- **Review workflow**: Draft â†’ Submitted â†’ In review â‡„ Awaiting clarification â†’ Pending approval â†’ Approved for demo (or Returned). A reviewer cannot approve their own report, and an approval applies to one exact version (content hash). Reports are bilingual and rendered to PDF by headless Chromium, with "DRAFT Â· SYNTHETIC DATA" on every page.
 - **Security**: Argon2 passwords, session plus CSRF or Bearer auth, the same 404 for "missing" and "not yours", rate limits, content sniffing and size, page and pixel limits on uploads, a path-traversal guard, and an audit trail.
 
 ## Checks run
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `cd backend; python -m pytest -q` | **42 passed** |
+| Backend tests | `cd backend; python -m pytest -q` | **44 passed** |
 | Backend lint | `python -m ruff check .` | All checks passed |
-| Frontend tests | `cd frontend; npm test` | **7 passed** |
-| Typecheck | `npm run typecheck` | No errors |
-| Frontend lint | `npm run lint` (oxlint) | 0 errors, style warnings only |
-| Production build | `npm run build` | Succeeds |
+| UI typecheck + build | `cd frontend; npm run build` (`tsc && vite build`) | Succeeds |
+| UI against the live API | Adapter script in the browser: citizen intake and submission with a file, Gemini extraction, field accept and correct, notes, clarification round trip, Ask with sources, report submit, return, resubmit, approve, PDF export | All steps passed |
+| Classic UI tests | `cd frontend-classic; npm test` | **7 passed** |
 | Browser walk-through | Main flows at 390, 768 and ~1200 px | See [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) |
 
 Measurements and their limits are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The three-minute pitch flow is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).

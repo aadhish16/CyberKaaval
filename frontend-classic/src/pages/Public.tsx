@@ -18,7 +18,7 @@ export function Landing() {
   const sample = async () => {
     setBusy(true)
     try {
-      await demoLogin('sample')
+      await demoLogin('investigator')
       nav('/cases/CK-DEMO-001')
     } catch (e) {
       setErr(e)
@@ -78,7 +78,7 @@ export function SignIn() {
     setErr(null)
     try {
       const u = await demoLogin(account)
-      nav(account === 'sample' ? '/cases/CK-DEMO-001' : next && u.role === 'citizen' ? next : homeFor(u))
+      nav(next && u.role === 'citizen' ? next : homeFor(u))
     } catch (e) {
       setErr(e)
     } finally {

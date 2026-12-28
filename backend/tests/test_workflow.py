@@ -120,8 +120,9 @@ def test_review_workflow_and_pdf(client, db):
     db.commit()
     assert client.post(f"/api/reports/{rid}/transition", headers=hr, json={"to": "approved"}).status_code == 200
     # approved versions are immutable: a new draft is a new version
-    rv3 = client.post(f"/api/cases/{ref}/reports", headers=hi).json()
-    assert rv3["version"] == 3
+    rv3 = client.post(f"/api/cases/{ref}/reports", headers=hi, json={"text": "Investigator note: confirm which transfers the ₹75,000 includes."}).json()
+    assert rv3["version"] == 3 and rv3["content"]["investigator_text"].startswith("Investigator note")
+    assert "Investigator note" in client.get(f"/api/reports/{rv3['id']}/preview", headers=hi).text
     diff = client.get(f"/api/reports/{rid}/diff", headers=hr).json()
     assert diff["previous_version"] == 1
     # PDF

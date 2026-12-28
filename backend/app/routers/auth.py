@@ -27,8 +27,6 @@ DEMO_ACCOUNTS = {
     "citizen": "arun.citizen@demo.cyberkaaval.local",
     "investigator": "meena.investigator@demo.cyberkaaval.local",
     "reviewer": "ravi.reviewer@demo.cyberkaaval.local",
-    "investigator2": "karthik.investigator@demo.cyberkaaval.local",
-    "sample": "sample.viewer@demo.cyberkaaval.local",
 }
 
 

@@ -14,7 +14,7 @@ const en = {
     f1: 'Every finding links to its source', f2: 'Tamil, English and Tanglish', f3: 'Says when the evidence is not enough',
   },
   auth: { email: 'Email', password: 'Password', name: 'Name', register: 'Create citizen account', haveAccount: 'Already have an account? Sign in', noAccount: 'New here? Create a citizen account', demo: 'Demo shortcuts', expired: 'Your session expired. Please sign in again.' },
-  roles: { citizen: 'Citizen', investigator: 'Investigator', reviewer: 'Reviewing officer', investigator2: 'Unrelated investigator', sample: 'Read-only sample' },
+  roles: { citizen: 'Citizen', investigator: 'Investigator', reviewer: 'Reviewing officer' },
   status: {
     submitted: 'Submitted', under_review: 'Under review', awaiting_citizen: 'Awaiting your reply', report_in_progress: 'Report in progress', closed_demo: 'Closed (demo)',
     draft: 'Draft', in_review: 'In review', awaiting_clarification: 'Awaiting clarification', pending_approval: 'Pending approval', approved: 'Approved for demo', returned: 'Returned for revision',
@@ -58,7 +58,7 @@ const ta: Dict = {
     f1: 'ஒவ்வொரு கண்டுபிடிப்பும் மூலத்துடன் இணைக்கப்படுகிறது', f2: 'தமிழ், ஆங்கிலம், தங்கிலீஷ்', f3: 'சான்று போதாதபோது வெளிப்படையாகச் சொல்கிறது',
   },
   auth: { email: 'மின்னஞ்சல்', password: 'கடவுச்சொல்', name: 'பெயர்', register: 'குடிமகன் கணக்கை உருவாக்கு', haveAccount: 'ஏற்கனவே கணக்கு உள்ளதா? உள்நுழைக', noAccount: 'புதியவரா? குடிமகன் கணக்கை உருவாக்குக', demo: 'டெமோ குறுக்குவழிகள்', expired: 'உங்கள் அமர்வு முடிந்தது. மீண்டும் உள்நுழையவும்.' },
-  roles: { citizen: 'குடிமகன்', investigator: 'விசாரணையாளர்', reviewer: 'பரிசீலனை அதிகாரி', investigator2: 'தொடர்பில்லாத விசாரணையாளர்', sample: 'படிக்க மட்டும் மாதிரி' },
+  roles: { citizen: 'குடிமகன்', investigator: 'விசாரணையாளர்', reviewer: 'பரிசீலனை அதிகாரி' },
   status: {
     submitted: 'சமர்ப்பிக்கப்பட்டது', under_review: 'பரிசீலனையில்', awaiting_citizen: 'உங்கள் பதிலுக்காகக் காத்திருக்கிறது', report_in_progress: 'அறிக்கை தயாராகிறது', closed_demo: 'முடிந்தது (டெமோ)',
     draft: 'வரைவு', in_review: 'பரிசீலனையில்', awaiting_clarification: 'விளக்கம் எதிர்பார்க்கப்படுகிறது', pending_approval: 'ஒப்புதலுக்காக', approved: 'டெமோவுக்கு ஒப்புதல்', returned: 'திருத்தத்திற்குத் திருப்பப்பட்டது',

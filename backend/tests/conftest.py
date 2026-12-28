@@ -43,9 +43,44 @@ def _db():
     run_migrations()
     with dbmod.SessionLocal() as db:
         seedmod.seed(db)
+        _make_isolation_fixture(db)
     run_pending()
     yield
     shutil.rmtree(_TMP, ignore_errors=True)
+
+
+TEST_PASSWORD = "test-password-2026"
+# Test-only users (not demo accounts): another investigator with their own case, a citizen
+# who owns that case, and a read-only viewer. They exist only in the test database.
+OTHER_INV = "other.investigator@test.local"
+OTHER_CIT = "other.citizen@test.local"
+READONLY = "readonly.viewer@test.local"
+ISO_CASE = "CK-TEST-ISO"
+
+
+def _make_isolation_fixture(db) -> None:
+    from app.security import hash_password
+
+    pw = hash_password(TEST_PASSWORD)
+    inv = User(email=OTHER_INV, name="Other investigator (test)", role="investigator", password_hash=pw)
+    cit = User(email=OTHER_CIT, name="Other citizen (test)", role="citizen", password_hash=pw)
+    ro = User(email=READONLY, name="Read-only viewer (test)", role="investigator", password_hash=pw, is_demo_readonly=True)
+    db.add_all([inv, cit, ro])
+    db.flush()
+    c = Case(case_ref=ISO_CASE, title="BlueLotus job offer fee", category="job_scam", status="under_review", narrative="I paid a BLUE-LOTUS-7731 registration fee of ₹3,500.",
+             reported_amount_paise=350_000, citizen_id=cit.id, investigator_id=inv.id, complainant_name="Other citizen (test)")
+    db.add(c)
+    db.flush()
+    for f in sorted((FIX / "CK-DEMO-002").iterdir()):
+        add_evidence(db, c, f.read_bytes(), f.name, cit.id, f.stem, cloud_confirmed=True)
+    db.commit()
+
+
+def login_email(client: TestClient, email: str) -> dict[str, str]:
+    r = client.post("/api/auth/login", json={"email": email, "password": TEST_PASSWORD})
+    assert r.status_code == 200, r.text
+    client.cookies.clear()
+    return {"Authorization": f"Bearer {r.json()['token']}"}
 
 
 @pytest.fixture(autouse=True)

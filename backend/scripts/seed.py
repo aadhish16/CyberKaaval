@@ -1,4 +1,4 @@
-"""Create demo accounts and the two synthetic cases, then process their evidence (local fixtures).
+"""Create the three demo accounts and the synthetic sample case, then process their evidence (local fixtures).
 
 Usage (from backend/):
   python -m scripts.seed            # migrate + seed if missing
@@ -28,14 +28,13 @@ USERS = [
     ("citizen", "Arun K (fictional)", "citizen", "ta", False),
     ("investigator", "Meena S (fictional)", "investigator", "en", False),
     ("reviewer", "Ravi P (fictional)", "reviewer", "en", False),
-    ("investigator2", "Karthik R (fictional)", "investigator", "en", False),
-    ("sample", "Sample case viewer", "investigator", "en", True),
 ]
-PRIYA = "priya.citizen@demo.cyberkaaval.local"
+# Accounts from earlier versions of the demo. --reset deletes them.
+RETIRED = ["karthik.investigator@demo.cyberkaaval.local", "sample.viewer@demo.cyberkaaval.local", "priya.citizen@demo.cyberkaaval.local"]
 
 
 def reset(db) -> None:
-    demo_emails = list(DEMO_ACCOUNTS.values()) + [PRIYA]
+    demo_emails = list(DEMO_ACCOUNTS.values()) + RETIRED
     demo_ids = list(db.scalars(select(User.id).where(User.email.in_(demo_emails))))
     cases = list(db.scalars(select(Case).where((Case.is_sample.is_(True)) | (Case.citizen_id.in_(demo_ids)))))
     # Drafts first: complaint_drafts.submitted_case_id points at cases without ON DELETE CASCADE.
@@ -56,6 +55,9 @@ def reset(db) -> None:
         db.delete(t)
     for a in db.scalars(select(AuditEntry).where(AuditEntry.actor_id.in_(demo_ids))):
         db.delete(a)
+    db.flush()
+    for u in db.scalars(select(User).where(User.email.in_(RETIRED))):
+        db.delete(u)
     db.commit()
     print(f"Removed {len(cases)} demo case(s).")
 
@@ -69,10 +71,6 @@ def seed(db) -> None:
             u = User(email=email, name=name, role=role, password_hash=hash_password(DEMO_PASSWORD), preferred_language=lang, is_demo_readonly=ro)
             db.add(u)
         users[key] = u
-    priya = db.scalar(select(User).where(User.email == PRIYA))
-    if not priya:
-        priya = User(email=PRIYA, name="Priya M (fictional)", role="citizen", password_hash=hash_password(DEMO_PASSWORD), preferred_language="en")
-        db.add(priya)
     db.flush()
 
     if not db.scalar(select(Case).where(Case.case_ref == "CK-DEMO-001")):
@@ -91,17 +89,6 @@ def seed(db) -> None:
             desc = {"E01": "Tamil complaint, page 1", "E02": "Chat screenshot, messages 1-4", "E03": "Sample bank statement", "E04": "UPI receipt", "E05": "UPI receipt", "E06": "Chat screenshot, messages 5-8"}[f.name[:3]]
             add_evidence(db, c, f.read_bytes(), f.name, users["citizen"].id, desc, cloud_confirmed=True)
 
-    if not db.scalar(select(Case).where(Case.case_ref == "CK-DEMO-002")):
-        c2 = Case(
-            case_ref="CK-DEMO-002", title="BlueLotus job offer fee", category="job_scam", status="under_review", city="Coimbatore", platform="Telegram (fictional chat)",
-            incident_date="2026-12-02", complainant_name="Priya M (fictional)", narrative="I was offered a work-from-home job and paid a BLUE-LOTUS-7731 registration fee of ₹3,500.",
-            narrative_language="en", reported_amount_paise=350_000, citizen_id=priya.id, investigator_id=users["investigator2"].id, reviewer_id=None, is_sample=True,
-        )
-        db.add(c2)
-        db.flush()
-        db.add(StatusHistory(case_id=c2.id, status="submitted", note="Complaint received (demo).", actor_id=priya.id))
-        for f in sorted((FIX / "CK-DEMO-002").iterdir()):
-            add_evidence(db, c2, f.read_bytes(), f.name, priya.id, "Job offer chat" if f.suffix == ".png" else "Sample bank statement", cloud_confirmed=True)
     db.commit()
 
 

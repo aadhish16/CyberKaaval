@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 540" fill="none">
+ <defs>
+  <radialGradient id="aura">
+   <stop stop-color="#00f1cc" stop-opacity=".44"/>
+   <stop offset=".54" stop-color="#00aab7" stop-opacity=".19"/>
+   <stop offset="1" stop-color="#008ea5" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="metal" x1=".14" x2=".83" y2="1">
+   <stop stop-color="#ebfffc"/><stop offset=".18" stop-color="#2fdfce"/><stop offset=".34" stop-color="#0a787e"/>
+   <stop offset=".56" stop-color="#4ffff2"/><stop offset=".76" stop-color="#0e749a"/><stop offset="1" stop-color="#69fded"/>
+  </linearGradient>
+  <linearGradient id="glass" x2=".8" y2="1">
+   <stop stop-color="#109d9d"/><stop offset=".32" stop-color="#085065"/><stop offset=".7" stop-color="#092940"/><stop offset="1" stop-color="#0a687e"/>
+  </linearGradient>
+  <linearGradient id="ridge" x2=".5" y2="1">
+   <stop stop-color="#e5fffc"/><stop offset=".5" stop-color="#6bffdf"/><stop offset="1" stop-color="#04b8cf"/>
+  </linearGradient>
+  <filter id="glow" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="6"/></filter>
+  <pattern id="mesh" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#b1fff5" opacity=".2"/></pattern>
+  <path id="shield" d="M-7 -162 Q0 -166 7 -162 C47 -137 82 -125 127 -116 Q137 -114 137 -103 L137 -45 Q137 101 8 167 Q0 171 -8 167 Q-137 101 -137 -45 V-103 Q-137 -114 -127 -116 C-82 -125 -47 -137 -7 -162Z"/>
+  <g id="circuit" stroke="#39c4d5" stroke-width="1">
+   <path d="M-320 0H-197L-162 -35H-115M-310 -58H-230L-184 -104H-118M-278 -86H-226L-170 -142H-117L-98 -161V-242M-286 35H-230L-188 77H-87M-303 106H-177L-123 160H-67L-27 200V255M-244 145H-181L-137 189V222M-220 -174H-165L-113 -226V-264M-298 -22H-220L-164 -78H-104"/>
+   <path d="M-310 54H-239L-207 86H-146M-287 117H-195L-129 183V236M-260 -112H-231L-184 -159H-128L-110 -177V-206"/>
+  </g>
+  <g id="node">
+   <circle r="13" fill="#1eedcc" opacity=".32" filter="url(#glow)"/>
+   <circle r="7" stroke="#51fce4" opacity=".55"/>
+   <circle r="3" fill="#8effeb"/>
+  </g>
+  <g id="print" stroke="url(#ridge)" stroke-width="4.7" stroke-linecap="round">
+   <path d="M-64 -48 Q-22 -101 37 -72 M49 -65 Q73 -47 77 -19 M-71 -34 Q-78 -15 -76 8"/>
+   <path d="M-66 24 C-71 0 -68 -22 -54 -39 C-37 -62 -7 -70 20 -62 M32 -57 Q67 -40 66 0 M67 13 L70 24"/>
+   <path d="M-61 39 C-48 15 -71 -12 -42 -37 M-32 -44 C-2 -66 54 -47 54 -5 Q54 27 63 39"/>
+   <path d="M-51 50 Q-40 35 -44 3 M-44 -9 C-40 -57 43 -54 43 -2 Q42 9 46 25 M49 36 L56 49"/>
+   <path d="M-41 61 Q-26 42 -33 4 C-35 -19 -18 -32 0 -32 M12 -29 Q32 -21 32 3 Q32 38 47 60"/>
+   <path d="M-30 70 Q-20 58 -20 44 M-20 32 C-18 13 -31 -21 0 -21 C28 -21 16 14 23 31 M26 43 Q28 55 37 69"/>
+   <path d="M-18 77 C6 49 -26 -9 0 -9 C14 -9 7 12 11 27 M13 39 Q16 60 26 76"/>
+   <path d="M-5 83 Q1 66 1 52 M0 3 Q-1 47 14 82"/>
+  </g>
+ </defs>
+ <g transform="translate(320 270)">
+  <ellipse rx="320" ry="270" fill="url(#aura)"/>
+  <g opacity=".31"><use href="#circuit"/><use href="#circuit" transform="rotate(180)"/></g>
+  <g stroke="#43dddf">
+   <circle r="235" opacity=".15"/><circle r="217" stroke-dasharray="1 7" stroke-width="5" opacity=".43"/>
+   <circle r="196" opacity=".35"/><circle r="188" opacity=".28" stroke-dasharray="4 7"/>
+   <circle r="235" stroke-dasharray="94 186 32 221 85 230 73 229 43 285" opacity=".7" stroke-width="2" transform="rotate(-18)"/>
+   <circle r="200" stroke-dasharray="105 209" opacity=".63" stroke-width="2.5" transform="rotate(18)"/>
+  </g>
+  <use href="#node" x="-231" y="-44"/><use href="#node" x="195" y="-131"/>
+  <use href="#node" x="-125" y="155"/><use href="#node" x="226" y="64"/>
+  <use href="#node" x="48" y="190"/><use href="#node" x="-98" y="-221"/>
+  <use href="#shield" stroke="#05ffe0" stroke-width="9" filter="url(#glow)" opacity=".5"/>
+  <use href="#shield" fill="#064456" stroke="url(#metal)" stroke-width="4" transform="translate(0 7)"/>
+  <use href="#shield" fill="url(#glass)" stroke="url(#metal)" stroke-width="4"/>
+  <use href="#shield" fill="url(#mesh)" stroke="#68fdeb" stroke-width="1.2" transform="scale(.94)" opacity=".7"/>
+  <use href="#shield" stroke="#67f4ff" transform="scale(.9)" opacity=".23"/>
+  <path d="M0 -155 Q56 -119 129 -108 V-48 Q129 91 0 159Z" fill="#031932" opacity=".21"/>
+  <g transform="translate(0 -9) rotate(-9)">
+   <use href="#print" filter="url(#glow)" opacity=".8"/>
+   <use href="#print"/>
+  </g>
+ </g>
+</svg>

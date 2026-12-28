@@ -36,7 +36,7 @@ Choose one way to use it:
 - Send `Authorization: Bearer <token>`. No CSRF header is needed.
 - `POST /api/auth/logout` with the same header revokes the session.
 
-Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|reviewer|investigator2|sample"}` (only when `DEMO_MODE=true`), `POST /api/auth/register` (always creates a **citizen**), `GET /api/auth/me` and `PATCH /api/auth/me {"preferred_language": "ta"}`.
+Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|reviewer"}` (only when `DEMO_MODE=true`), `POST /api/auth/register` (always creates a **citizen**), `GET /api/auth/me` and `PATCH /api/auth/me {"preferred_language": "ta"}`.
 
 ## 3. Conventions
 
@@ -95,7 +95,7 @@ Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|
 | POST | `/api/threads/{id}/ask` | `{"question"}`. Returns a message whose `payload` is an **answer** (below) |
 | POST | `/api/messages/{id}/feedback` | `{"value": "up"|"down"|null}` |
 | POST | `/api/messages/{id}/pin` | `{"pinned": true}` adds the answer to the draft report. Refused if the case data changed since the answer was given |
-| GET, POST | `/api/cases/{ref}/reports` | List, or create or refresh a draft version |
+| GET, POST | `/api/cases/{ref}/reports` | List, or create or refresh a draft version. Optional body `{"text": "…"}` stores the investigator's own report text with the version and prints it in the PDF |
 | GET | `/api/reports/{id}`, `/diff`, `/preview` | Content, changes since the previous version, print HTML |
 | POST | `/api/reports/{id}/transition` | `{"to", "comment"}`. Allowed moves depend on role and state. Self-approval is refused |
 | POST | `/api/reports/{id}/render`; GET `/api/reports/{id}/pdf` | PDF rendering is a job; download when `pdf_status` is `ready` |

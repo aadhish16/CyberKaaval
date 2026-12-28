@@ -39,7 +39,7 @@ The behaviour that matters is the 0 withheld claims and the "insufficient" statu
 | Transactions, Link graph, Evidence tabs | ~1200 px | Duplicates grouped; solid and dashed edges; accept, correct and reject controls |
 | Report: create → submit (Meena) → review → pending → approve v1 → render PDF (Ravi) | ~1200 px | Each transition is recorded. The PDF render job finished in 10–20 s (the first Chromium start is the slow part). The 3-page PDF shows Tamil glyphs, the watermark, and the header and footer on every page |
 | Citizen: Tanglish intake → Apply → form shows the same fields → submit | 390 px | Draft autosaved on the server; case `CK-2026-0001` created with a status history |
-| Isolation: Karthik opens CK-DEMO-001 | 768 px | "Case not found or not assigned to you"; his own CK-DEMO-002 opens |
+| Isolation: an investigator opens a case not assigned to them | 768 px | "Case not found or not assigned to you" (the Karthik demo account was removed later; the backend test `test_cross_case_access_denied_before_model` now covers this with a test-only investigator) |
 
 Bugs found during the walk-through and fixed: login state lost after a cache reset; a blank page caused by newer Chromium returning a Promise from `scrollIntoView` inside a React effect; page "0" when opening a whole PDF; the graph rendering dark because React Flow 13 follows the system colour scheme; the source panel crowding medium-width screens; `seed --reset` failing once a demo citizen had submitted a complaint (draft → case foreign key).
 

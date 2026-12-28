@@ -32,7 +32,7 @@ def config():
         "demo_mode": s.demo_mode,
         "banner": "Demo · Synthetic data only · No official complaint is filed",
         "limits": {"max_file_mb": s.max_file_mb, "max_files_per_case": s.max_files_per_case, "accepted": ["pdf", "png", "jpeg", "txt", "csv"]},
-        "demo_accounts": ["citizen", "investigator", "reviewer", "investigator2", "sample"] if s.demo_mode else [],
+        "demo_accounts": ["citizen", "investigator", "reviewer"] if s.demo_mode else [],
     }
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import UTC
 
-from conftest import login
+from conftest import OTHER_INV, READONLY, login, login_email
 
 from app.services import gemini
 
@@ -49,12 +49,12 @@ def test_cross_case_access_denied_before_model(client):
     get_settings().ai_mode = "live"
     get_settings().gemini_api_key = "k"
     h = login(client, "investigator")  # Meena: assigned CK-DEMO-001 only
-    for path in ("/api/cases/CK-DEMO-002", "/api/cases/CK-DEMO-002/evidence", "/api/cases/CK-DEMO-002/evidence/E01/file", "/api/cases/CK-DEMO-002/graph", "/api/cases/CK-DEMO-002/timeline", "/api/cases/CK-DEMO-002/transactions", "/api/cases/CK-DEMO-002/threads"):
+    for path in ("/api/cases/CK-TEST-ISO", "/api/cases/CK-TEST-ISO/evidence", "/api/cases/CK-TEST-ISO/evidence/E01/file", "/api/cases/CK-TEST-ISO/graph", "/api/cases/CK-TEST-ISO/timeline", "/api/cases/CK-TEST-ISO/transactions", "/api/cases/CK-TEST-ISO/threads"):
         assert client.get(path, headers=h).status_code == 404, path
-    assert client.post("/api/cases/CK-DEMO-002/threads", headers=h, json={}).status_code == 404
+    assert client.post("/api/cases/CK-TEST-ISO/threads", headers=h, json={}).status_code == 404
     # someone else's thread
-    h2 = login(client, "investigator2")
-    th = client.post("/api/cases/CK-DEMO-002/threads", headers=h2, json={}).json()
+    h2 = login_email(client, OTHER_INV)
+    th = client.post("/api/cases/CK-TEST-ISO/threads", headers=h2, json={}).json()
     assert client.post(f"/api/threads/{th['id']}/ask", headers=h, json={"question": "BLUE-LOTUS?"}).status_code == 404
     assert client.get(f"/api/threads/{th['id']}/messages", headers=h).status_code == 404
     assert calls == []
@@ -85,14 +85,14 @@ def test_citizen_cannot_see_staff_data(client):
     assert client.get("/api/cases/CK-DEMO-001/notes", headers=h).status_code == 403
     mine = client.get("/api/my/cases/CK-DEMO-001", headers=h).json()
     assert "notes" not in mine and "audit" not in mine
-    assert client.get("/api/my/cases/CK-DEMO-002", headers=h).status_code == 404
+    assert client.get("/api/my/cases/CK-TEST-ISO", headers=h).status_code == 404
 
 
 def test_reviewer_and_readonly_limits(client):
     hr = login(client, "reviewer")
-    assert client.get("/api/cases/CK-DEMO-002", headers=hr).status_code == 404
+    assert client.get("/api/cases/CK-TEST-ISO", headers=hr).status_code == 404
     assert client.post("/api/cases/CK-DEMO-001/reports", headers=hr).status_code == 403
-    hs = login(client, "sample")
+    hs = login_email(client, READONLY)
     assert client.get("/api/cases/CK-DEMO-001", headers=hs).status_code == 200
     assert client.post("/api/cases/CK-DEMO-001/notes", headers=hs, json={"text": "x"}).status_code == 403
 

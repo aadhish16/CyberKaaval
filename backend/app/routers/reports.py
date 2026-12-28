@@ -38,13 +38,17 @@ def list_reports(ref: str, user: User = Depends(staff), db: Session = Depends(ge
     return [report_out(r, include_content=False) for r in db.scalars(select(ReportVersion).where(ReportVersion.case_id == case.id).order_by(ReportVersion.version.desc()))]
 
 
+class NewReportIn(BaseModel):
+    text: str | None = Field(default=None, max_length=20000)
+
+
 @router.post("/cases/{ref}/reports")
-def new_report(ref: str, user: User = Depends(require_role("investigator")), _w: User = Depends(require_writable), db: Session = Depends(get_db)):
+def new_report(ref: str, body: NewReportIn | None = None, user: User = Depends(require_role("investigator")), _w: User = Depends(require_writable), db: Session = Depends(get_db)):
     case = get_case_for(db, user, ref, staff_only=True)
     if case.investigator_id != user.id:
         raise HTTPException(403, detail={"code": "not_assigned", "message": "Only the assigned investigator can draft reports."})
     try:
-        rv = create_version(db, case, user)
+        rv = create_version(db, case, user, body.text if body else None)
     except GeminiError as ge:
         raise HTTPException(503, detail={"code": f"ai_{ge.kind}", "message": ge.message}) from ge
     case.summary_stale = False

@@ -121,11 +121,14 @@ def content_hash(content: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(c, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-def create_version(db: Session, case: Case, author: User) -> ReportVersion:
+def create_version(db: Session, case: Case, author: User, text: str | None = None) -> ReportVersion:
+    """`text` is optional free text written by the investigator; it is stored with the version and printed as is."""
     latest = db.scalar(select(ReportVersion).where(ReportVersion.case_id == case.id).order_by(ReportVersion.version.desc()).limit(1))
     if latest and latest.status not in ("approved", "returned", "draft"):
         raise HTTPException(409, detail={"code": "report_in_review", "message": f"Version {latest.version} is {latest.status}; wait for the reviewer before creating a new version."})
     content = build_content(db, case, author)
+    if text and text.strip():
+        content["investigator_text"] = text.strip()
     if latest and latest.status == "draft":
         # a draft is still editable: refresh it in place
         latest.content, latest.content_hash, latest.pdf_status, latest.pdf_path = content, content_hash(content), "none", None
@@ -195,6 +198,7 @@ th {{ background:#eef2f7 }} tr {{ break-inside: avoid; }} .r {{ text-align:right
 <p>Difference between reported and net outflow: <b>{_e(a['difference'])}</b>. Both figures are preserved for reviewer confirmation.</p>
 <table><tr><th>Calculation line</th><th class="r">Amount (₹)</th></tr>{rows_calc}<tr><th>Net</th><th class="r">{_e(a['net_outflow'])}</th></tr></table>
 <h2>Summary · சுருக்கம்</h2><p>{_e(c['narrative']['en'])}</p><p>{_e(c['narrative']['ta'])}</p><small>Narrative source: {_e(c['narrative']['source'])}</small>
+{f"<h2>Investigator's report text · விசாரணை அதிகாரியின் குறிப்பு</h2><p style='white-space:pre-wrap'>{_e(c['investigator_text'])}</p>" if c.get('investigator_text') else ''}
 <h2>Transactions · பரிவர்த்தனைகள்</h2><table><tr><th>Date</th><th>Reference</th><th>Direction</th><th class="r">Amount</th><th>Basis</th><th>Sources</th></tr>{rows_tx}</table>
 <h2>Chronology · காலவரிசை</h2><table><tr><th>Date</th><th>Event</th><th>Sources</th></tr>{rows_tl}</table>
 <h2>Assistant findings added by the investigator</h2><ul>{finds}</ul>

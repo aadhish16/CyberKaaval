@@ -5,7 +5,7 @@ Setup (before judges arrive): start the backend (`uvicorn app.main:app --port 80
 | Time | Screen | What to do | What to say |
 |---|---|---|---|
 | 0:00 | Landing | Point at the yellow banner | "CyberKaaval is a Gemini-powered investigation assistant for Tamil and English. Everything here is fictional: no real complaint is filed." |
-| 0:15 | Landing → **Explore sample case** | Click it (read-only sample account) | "Case CK-DEMO-001: Arun says he lost ₹75,000 to a fake investment offer." |
+| 0:15 | Landing → **Explore sample case** | Click it (signs in as the assigned investigator, Meena) | "Case CK-DEMO-001: Arun says he lost ₹75,000 to a fake investment offer." |
 | 0:25 | Overview | Point at the four cards, then **Show calculation** | "The complaint says ₹75,000. The statement shows a net outflow of ₹74,000. CyberKaaval keeps both figures and labels them: amber is an allegation, blue a checked record, teal a calculation. Each calculation line links to a statement row." |
 | 0:50 | Ask CyberKaaval | Click the suggestion *Why is ₹75,000 reported but ₹74,000…*, or type it in Tamil: `₹75,000 புகார் ஆனால் ₹74,000 நிகர வெளியேற்றம் ஏன்?` | "Questions in Tamil get answers in Tamil. Every sentence is labelled and cited. Amounts come from code, never from the model." |
 | 1:15 | Click the chip **E03 · rows 4-5** | The source panel opens with rows 4–5 highlighted | "One click shows the exact rows behind the claim. The ₹75,000 is the two payments made after the ₹6,000 came back, and that ₹6,000 return explains the difference." |
