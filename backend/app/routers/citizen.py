@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from ..audit import audit
 from ..config import get_settings
 from ..db import get_db
-from ..models import Case, ChatMessage, ChatThread, ClarificationRequest, ComplaintDraft, StatusHistory, User
+from ..models import Case, CaseRevision, ChatMessage, ChatThread, ClarificationRequest, ComplaintDraft, StatusHistory, User
 from ..routers.auth import DEMO_ACCOUNTS
 from ..security import limiter, require_role, require_writable
 from ..serializers import iso, message_out
@@ -287,6 +287,17 @@ def _my_case(db: Session, user: User, ref: str) -> Case:
     return c
 
 
+# A complainant may change their complaint or add files until the investigator starts writing the report.
+CITIZEN_EDITABLE = ("submitted", "under_review", "awaiting_citizen")
+EDIT_LOCKED = {"code": "edit_locked", "message": "This complaint can no longer be changed because the investigator is writing the report or the case is closed. Reply to a clarification request or contact the investigator instead."}
+FIELD_LABELS = {"category": "category", "incident_date": "date", "platform": "platform", "description": "description", "amount": "amount"}
+
+
+def _revisions_out(db: Session, c: Case) -> list[dict[str, Any]]:
+    revs = db.scalars(select(CaseRevision).where(CaseRevision.case_id == c.id).order_by(CaseRevision.id))
+    return [{"id": r.id, "at": iso(r.created_at), "changes": r.changes, "reason": r.reason} for r in revs]
+
+
 def _citizen_case_out(db: Session, c: Case) -> dict[str, Any]:
     hist = db.scalars(select(StatusHistory).where(StatusHistory.case_id == c.id, StatusHistory.visible_to_citizen.is_(True)).order_by(StatusHistory.id))
     clar = db.scalars(select(ClarificationRequest).where(ClarificationRequest.case_id == c.id).order_by(ClarificationRequest.id))
@@ -295,7 +306,8 @@ def _citizen_case_out(db: Session, c: Case) -> dict[str, Any]:
     evs = db.scalars(select(Evidence).where(Evidence.case_id == c.id).order_by(Evidence.code))
     return {
         "ref": c.case_ref, "title": c.title, "category": c.category, "status": c.status, "incident_date": c.incident_date, "platform": c.platform,
-        "description": c.narrative, "reported_amount": format_inr(c.reported_amount_paise), "created_at": iso(c.created_at),
+        "description": c.narrative, "reported_amount": format_inr(c.reported_amount_paise), "reported_amount_paise": c.reported_amount_paise, "created_at": iso(c.created_at),
+        "editable": c.status in CITIZEN_EDITABLE, "revisions": _revisions_out(db, c),
         "status_history": [{"status": h.status, "note": h.note, "at": iso(h.created_at)} for h in hist],
         "clarifications": [{"id": q.id, "question": q.question, "answer": q.answer, "asked_at": iso(q.created_at), "answered_at": iso(q.answered_at)} for q in clar],
         "files": [{"id": e.code, "filename": e.filename} for e in evs],
@@ -334,12 +346,67 @@ def answer_clarification(ref: str, cid: int, body: AnswerIn, user: User = Depend
     return _citizen_case_out(db, c)
 
 
+class CaseEditIn(BaseModel):
+    category: str | None = None
+    incident_date: str | None = Field(default=None, max_length=40)
+    platform: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, min_length=1, max_length=5000)
+    amount: str | None = Field(default=None, max_length=20)
+    reason: str = Field(default="", max_length=500)
+
+
+@router.patch("/my/cases/{ref}")
+def citizen_edit_case(ref: str, body: CaseEditIn, user: User = Depends(citizen), _w: User = Depends(require_writable), db: Session = Depends(get_db)):
+    """The complainant corrects or adds to their complaint. Previous values are kept as a revision."""
+    c = _my_case(db, user, ref)
+    if c.status not in CITIZEN_EDITABLE:
+        raise HTTPException(409, detail=EDIT_LOCKED)
+    upd = body.model_dump(exclude_unset=True)
+    reason = (upd.pop("reason", "") or "").strip()
+    if "category" in upd and upd["category"] not in CATEGORIES:
+        raise HTTPException(422, detail={"code": "bad_category", "message": "Unknown category."})
+    new_paise = c.reported_amount_paise
+    if "amount" in upd:
+        new_paise = to_paise(upd["amount"]) if upd["amount"] not in (None, "") else None
+        if upd["amount"] not in (None, "") and new_paise is None:
+            raise HTTPException(422, detail={"code": "bad_amount", "message": "Amount must be a number, e.g. 75000."})
+    current = {"category": c.category, "incident_date": c.incident_date or "", "platform": c.platform or "", "description": c.narrative,
+               "amount": c.reported_amount_paise}
+    wanted = {**current, **{k: (v or "") for k, v in upd.items() if k != "amount"}}
+    wanted["amount"] = new_paise
+    changes = {}
+    for k in current:
+        if wanted[k] != current[k]:
+            old, new = current[k], wanted[k]
+            if k == "amount":
+                old, new = format_inr(old) if old is not None else "", format_inr(new) if new is not None else ""
+            changes[k] = {"from": old, "to": new}
+    if not changes:
+        return _citizen_case_out(db, c)
+    c.category, c.incident_date, c.platform = wanted["category"], wanted["incident_date"] or None, wanted["platform"] or None
+    if "description" in changes:
+        c.narrative = wanted["description"]
+        c.narrative_language = "ta" if any("\u0b80" <= ch <= "\u0bff" for ch in c.narrative) else "en"
+    c.reported_amount_paise = new_paise
+    c.data_version = (c.data_version or 1) + 1
+    c.summary_stale = True
+    db.add(CaseRevision(case_id=c.id, actor_id=user.id, changes=changes, reason=reason))
+    labels = ", ".join(FIELD_LABELS[k] for k in changes)
+    db.add(StatusHistory(case_id=c.id, status=c.status, note=f"Complainant updated the complaint: {labels}." + (f" Reason: {reason}" if reason else ""),
+                         visible_to_citizen=True, actor_id=user.id))
+    audit(db, user.id, "citizen_edit", c.id, labels)
+    db.commit()
+    return _citizen_case_out(db, c)
+
+
 @router.post("/my/cases/{ref}/files")
-async def citizen_add_files(ref: str, files: list[UploadFile] = File(...), confirm_synthetic: bool = Form(...), user: User = Depends(citizen), db: Session = Depends(get_db)):
+async def citizen_add_files(ref: str, files: list[UploadFile] = File(...), confirm_synthetic: bool = Form(...), user: User = Depends(citizen), _w: User = Depends(require_writable), db: Session = Depends(get_db)):
     if not confirm_synthetic:
         raise HTTPException(422, detail={"code": "confirm_required", "message": "Confirm the files are fictional."})
     limiter.check(f"upload:{user.id}", get_settings().upload_rate_per_min)
     c = _my_case(db, user, ref)
+    if c.status not in CITIZEN_EDITABLE:
+        raise HTTPException(409, detail=EDIT_LOCKED)
     out = []
     for uf in files:
         raw = await uf.read()
@@ -348,7 +415,12 @@ async def citizen_add_files(ref: str, files: list[UploadFile] = File(...), confi
             out.append({"filename": ev.filename, "ok": True, "duplicate": not created})
         except HTTPException as exc:
             out.append({"filename": uf.filename, "ok": False, "error": exc.detail})
-    audit(db, user.id, "citizen_upload", c.id)
+    added = [o["filename"] for o in out if o["ok"] and not o.get("duplicate")]
+    if added:
+        c.data_version = (c.data_version or 1) + 1
+        c.summary_stale = True
+        db.add(StatusHistory(case_id=c.id, status=c.status, note=f"Complainant added {len(added)} file(s): {', '.join(added)}.", visible_to_citizen=True, actor_id=user.id))
+    audit(db, user.id, "citizen_upload", c.id, f"{len(added)} added")
     db.commit()
     return {"results": out, "case": _citizen_case_out(db, c)}
 

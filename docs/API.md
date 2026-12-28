@@ -65,9 +65,11 @@ Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|
 | GET, DELETE | `/api/drafts/{id}/files/{sha}` | Fetch or remove an attachment |
 | GET, POST | `/api/drafts/{id}/chat` | Intake assistant. POST `{"message"}`. The reply includes `payload.proposed_updates` for the client to Apply, Edit or Dismiss; the server never applies them on its own |
 | POST | `/api/drafts/{id}/submit` | `{"confirm_synthetic": true}`. Idempotent. Returns `{case_ref}` |
-| GET | `/api/my/cases`, `/api/my/cases/{ref}` | Tracking, with citizen-visible status history and clarifications |
+| GET | `/api/my/cases`, `/api/my/cases/{ref}` | Tracking, with citizen-visible status history and clarifications. Also `editable` (true while status is submitted, under_review or awaiting_citizen) and `revisions` |
+| PATCH | `/api/my/cases/{ref}` | Citizen edits a submitted complaint: any of `category`, `incident_date`, `platform`, `description`, `amount` (rupees, e.g. "2500"), plus optional `reason`. Only changed fields are stored, as a revision `{field: {from, to}}`. 409 `edit_locked` once the report is being written |
 | POST | `/api/my/cases/{ref}/clarifications/{cid}/answer` | `{"answer"}` |
-| POST | `/api/my/cases/{ref}/files` | Add evidence after submission |
+| POST | `/api/my/cases/{ref}/files` | Add evidence after submission (multipart `files`, `confirm_synthetic=true`). Same 409 `edit_locked` rule |
+| GET | `/api/cases/{ref}/revisions` | Staff: the complainant's edits after submission, oldest first, with previous values |
 | GET | `/api/my/cases/{ref}/acknowledgement` | HTML acknowledgement |
 
 ### Investigator and reviewer

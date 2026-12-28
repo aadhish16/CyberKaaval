@@ -51,6 +51,11 @@ export type Detail = Summary & {
   }[];
   report: string;
   feedback: string;
+  /** Citizen only: whether the complaint can still be changed, and its current editable values. */
+  editable?: boolean;
+  edit?: { category: string; incident_date: string; platform: string; description: string; amount: string };
+  /** Changes the complainant made after submitting, oldest first. */
+  revisions?: Revision[];
   ledger: {
     issues: string[];
     out: number;
@@ -64,6 +69,12 @@ export type Detail = Summary & {
     })[];
   };
 };
+
+export type Revision = { at: string; reason: string; changes: Record<string, { from: string | number | null; to: string | number | null }> };
+const revisionsOut = (rs: Json[] = []): Revision[] => rs.map((r) => ({ at: stamp(r.at), reason: r.reason || "", changes: r.changes || {} }));
+const FIELD_NAME: Record<string, string> = { category: "Category", incident_date: "Date", platform: "Platform", description: "Description", amount: "Amount" };
+export const fieldName = (k: string) => FIELD_NAME[k] || humanize(k);
+export const revisionValue = (k: string, v: string | number | null) => (v === null || v === "" ? "(empty)" : k === "category" ? categoryLabel(String(v)) : String(v));
 
 /*
  * Adapter: this UI was designed around a compact "UI API" (`/session`, `/cases/{id}/review`, ...).
@@ -296,6 +307,15 @@ async function citizenDetail(ref: string): Promise<Detail> {
     versions: [],
     report: "",
     feedback: "",
+    editable: !!c.editable,
+    edit: {
+      category: c.category,
+      incident_date: c.incident_date || "",
+      platform: c.platform || "",
+      description: c.description || "",
+      amount: c.reported_amount_paise == null ? "" : String(c.reported_amount_paise / 100),
+    },
+    revisions: revisionsOut(c.revisions),
     ledger: undefined as unknown as Detail["ledger"], // citizens do not see the investigator ledger
   };
 }
@@ -320,7 +340,7 @@ function entryFromField(f: Json, excerpt?: Json): Entry {
 
 async function staffDetail(ref: string): Promise<Detail> {
   const P = `/cases/${ref}`;
-  const [ov, evidence, tx, act, notes, clar, threads, reports] = await Promise.all([
+  const [ov, evidence, tx, act, notes, clar, threads, reports, revs] = await Promise.all([
     get(P),
     get<Json[]>(P + "/evidence"),
     opt(get(P + "/transactions"), null),
@@ -329,6 +349,7 @@ async function staffDetail(ref: string): Promise<Detail> {
     opt(get<Json[]>(P + "/clarifications"), []),
     opt(get<Json[]>(P + "/threads"), []),
     opt(get<Json[]>(P + "/reports"), []),
+    opt(get<Json[]>(P + "/revisions"), []),
   ]);
   const excerpts = await Promise.all(evidence.map((e) => opt(get(`${P}/evidence/${e.id}/excerpts`), { excerpts: [] })));
   const threadMsgs = await Promise.all(threads.map((t) => opt(get<Json[]>(`/threads/${t.id}/messages`), [])));
@@ -432,6 +453,7 @@ async function staffDetail(ref: string): Promise<Detail> {
     versions,
     report: latest ? latest.content?.investigator_text || "" : "",
     feedback: latest?.status === "returned" && returned ? `Returned for changes: ${(returned.actions || []).at(-1)?.comment || ""}` : "",
+    revisions: revisionsOut(revs),
     ledger: {
       issues,
       out: totals.out_paise,
@@ -733,6 +755,20 @@ async function submitComplaint(form: FormData) {
 
 // Kaaval Thunai help assistant: public, needs no sign-in and never receives case data.
 export type HelpReply = { bot: string; reply: string; language: string; suggestions: string[]; mode: "live" | "local" };
+/** Citizen: change a submitted complaint. Only the fields that differ are recorded as a revision. */
+export function editMyCase(ref: string, body: Record<string, string>) {
+  return patch(`/my/cases/${ref}`, body);
+}
+
+/** Citizen: add evidence files to a submitted complaint. Returns per-file results. */
+export async function addMyCaseFiles(ref: string, files: File[]) {
+  const form = new FormData();
+  files.forEach((f) => form.append("files", f));
+  form.append("confirm_synthetic", "true");
+  const r = await post(`/my/cases/${ref}/files`, form);
+  return (r.results || []) as { filename: string; ok: boolean; duplicate?: boolean; error?: { message?: string } }[];
+}
+
 export function helpChat(body: { message: string; history: { role: "user" | "assistant"; content: string }[]; language: "en" | "ta"; page: string }) {
   return http<HelpReply>("POST", "/help/chat", body);
 }

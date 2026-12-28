@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..audit import audit
 from ..db import get_db
-from ..models import AuditEntry, Case, ClarificationRequest, Evidence, Note, ReportVersion, StatusHistory, User
+from ..models import AuditEntry, Case, CaseRevision, ClarificationRequest, Evidence, Note, ReportVersion, StatusHistory, User
 from ..security import can_view_case, get_case_for, require_role, require_writable
 from ..serializers import case_brief, iso
 from ..services.money import format_inr
@@ -111,6 +111,14 @@ def set_status(ref: str, body: StatusIn, user: User = Depends(investigator), _w:
 class NoteIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     kind: str = Field(default="note", pattern="^(note|issue)$")
+
+
+@router.get("/{ref}/revisions")
+def list_revisions(ref: str, user: User = Depends(staff), db: Session = Depends(get_db)):
+    """Changes the complainant made after submitting, oldest first, with the previous values."""
+    case = get_case_for(db, user, ref, staff_only=True)
+    revs = db.scalars(select(CaseRevision).where(CaseRevision.case_id == case.id).order_by(CaseRevision.id))
+    return [{"id": r.id, "at": iso(r.created_at), "changes": r.changes, "reason": r.reason} for r in revs]
 
 
 @router.get("/{ref}/notes")

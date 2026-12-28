@@ -34,7 +34,7 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import { LinkGraph } from "./LinkGraph";
 import { HelpBot } from "./HelpBot";
-import { api, flushDraft, type Summary, type Detail, type DraftFile } from "./api";
+import { addMyCaseFiles, api, editMyCase, fieldName, flushDraft, revisionValue, type Summary, type Detail, type DraftFile, type Revision } from "./api";
 
 const money = (p: number | null) =>
   p == null
@@ -1024,6 +1024,201 @@ function Thumb({ sha }: { sha: string }) {
     />
   ) : null;
 }
+const CATEGORY_OPTIONS: [string, string, string][] = [
+  ["investment_fraud", "Investment fraud", "முதலீட்டு மோசடி"],
+  ["job_scam", "Job scam", "வேலை மோசடி"],
+  ["impersonation", "Impersonation", "ஆள்மாறாட்டம்"],
+  ["payment_dispute", "Payment dispute", "பணப் பிரச்சினை"],
+  ["harassment", "Harassment", "துன்புறுத்தல்"],
+  ["other", "Other", "மற்றவை"],
+];
+
+/** Changes the complainant made after submitting. Shown to the citizen and to staff. */
+function Revisions({ list, cit, t }: { list: Revision[]; cit: boolean; t: (en: string, ta: string) => string }) {
+  if (!list.length) return null;
+  return (
+    <article className="revisions">
+      <h3>
+        {cit ? t("Your changes after submitting", "சமர்ப்பித்த பின் நீங்கள் செய்த மாற்றங்கள்") : "Changed by the complainant after submission"} ·{" "}
+        {list.length}
+      </h3>
+      {list
+        .slice()
+        .reverse()
+        .map((r, i) => (
+          <div key={i} className="revision">
+            <small>{r.at} UTC</small>
+            {Object.entries(r.changes).map(([k, v]) => (
+              <p key={k}>
+                <strong>{fieldName(k)}</strong>: <s>{revisionValue(k, v.from)}</s> → {revisionValue(k, v.to)}
+              </p>
+            ))}
+            {r.reason && <p className="muted">{t("Reason", "காரணம்")}: {r.reason}</p>}
+          </div>
+        ))}
+    </article>
+  );
+}
+
+/** Lets a citizen correct their complaint and add files until the report is being written. */
+function CaseEdit({
+  c,
+  t,
+  run,
+  open,
+}: {
+  c: Detail;
+  t: (en: string, ta: string) => string;
+  run: Props["run"];
+  open: (id: string) => Promise<void>;
+}) {
+  const start = c.edit!;
+  const [editing, setEditing] = useState(false),
+    [form, setForm] = useState(start),
+    [reason, setReason] = useState(""),
+    [files, setFiles] = useState<File[]>([]),
+    [fictional, setFictional] = useState(false),
+    [msg, say] = useState("");
+  const set = (k: keyof typeof start) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+  const changed = (Object.keys(start) as (keyof typeof start)[]).filter((k) => form[k].trim() !== start[k].trim());
+
+  if (!c.editable)
+    return (
+      <article className="case-edit locked">
+        <p>
+          {t(
+            "This complaint can no longer be changed because the investigator is preparing the report or the case is closed. If they need anything, they will ask you here.",
+            "புலனாய்வாளர் அறிக்கை தயாரிப்பதால் அல்லது வழக்கு முடிந்ததால் இந்தப் புகாரை இனி மாற்ற முடியாது. தேவைப்பட்டால் அவர்கள் இங்கே கேட்பார்கள்.",
+          )}
+        </p>
+      </article>
+    );
+
+  function save() {
+    run(async () => {
+      const body: Record<string, string> = {};
+      changed.forEach((k) => (body[k] = form[k].trim()));
+      if (reason.trim()) body.reason = reason.trim();
+      await editMyCase(c.id, body);
+      setEditing(false);
+      setReason("");
+      await open(c.id);
+    });
+  }
+  function upload() {
+    run(async () => {
+      const res = await addMyCaseFiles(c.id, files);
+      const bad = res.filter((r) => !r.ok);
+      const dup = res.filter((r) => r.ok && r.duplicate);
+      say(
+        [
+          bad.length ? t("Not added: ", "சேர்க்கப்படவில்லை: ") + bad.map((r) => `${r.filename} (${r.error?.message || "error"})`).join(", ") : "",
+          dup.length ? t("Already attached: ", "ஏற்கனவே உள்ளது: ") + dup.map((r) => r.filename).join(", ") : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+      setFiles([]);
+      setFictional(false);
+      await open(c.id);
+    });
+  }
+
+  return (
+    <article className="case-edit">
+      <div className="bar">
+        <h3>{t("Need to change something?", "ஏதாவது மாற்ற வேண்டுமா?")}</h3>
+        {!editing && (
+          <button className="outline" onClick={() => (setForm(start), setEditing(true))}>
+            <PencilLine />
+            {t("Edit complaint", "புகாரைத் திருத்து")}
+          </button>
+        )}
+      </div>
+      <p className="muted">
+        {t(
+          "You can correct details or add files until the investigator starts the report. Your earlier version is kept and the investigator sees what changed.",
+          "புலனாய்வாளர் அறிக்கை தொடங்கும் வரை விவரங்களைத் திருத்தலாம் அல்லது கோப்புகளைச் சேர்க்கலாம். முந்தைய பதிப்பு வைக்கப்படும்; என்ன மாறியது என்பதை புலனாய்வாளர் பார்ப்பார்.",
+        )}
+      </p>
+      {editing && (
+        <div className="edit-form">
+          <div className="split">
+            <label>
+              {t("Category", "வகை")}
+              <select value={form.category} onChange={set("category")}>
+                {CATEGORY_OPTIONS.map(([k, en, ta]) => (
+                  <option key={k} value={k}>
+                    {t(en, ta)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("Approximate date and time", "தேதி மற்றும் நேரம்")}
+              <input value={form.incident_date} onChange={set("incident_date")} maxLength={40} />
+            </label>
+            <label>
+              {t("Platform", "தளம்")}
+              <input value={form.platform} onChange={set("platform")} maxLength={80} />
+            </label>
+            <label>
+              {t("Reported loss in ₹ (optional)", "இழப்பு ₹ (விருப்பம்)")}
+              <input
+                value={form.amount}
+                onChange={set("amount")}
+                inputMode="decimal"
+                onWheel={(e) => e.currentTarget.blur()}
+                maxLength={20}
+              />
+            </label>
+          </div>
+          <label>
+            {t("Incident description", "சம்பவ விவரம்")}
+            <textarea value={form.description} onChange={set("description")} maxLength={5000} rows={6} />
+          </label>
+          <label>
+            {t("Why are you changing it? (optional)", "ஏன் மாற்றுகிறீர்கள்? (விருப்பம்)")}
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+          </label>
+          <div className="bar">
+            <button disabled={!changed.length || !form.description.trim()} onClick={save}>
+              {t("Save changes", "மாற்றங்களைச் சேமி")}
+              {changed.length > 0 && ` · ${changed.length}`}
+            </button>
+            <button className="outline" onClick={() => setEditing(false)}>
+              {t("Cancel", "ரத்து")}
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="add-files">
+        <label>
+          {t("Add more evidence files", "மேலும் ஆதாரக் கோப்புகளைச் சேர்")} · PNG, JPG, PDF, CSV, TXT
+          <input
+            type="file"
+            multiple
+            accept=".png,.jpg,.jpeg,.pdf,.csv,.txt"
+            onChange={(e) => setFiles([...(e.target.files || [])])}
+          />
+        </label>
+        {files.length > 0 && (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={fictional} onChange={(e) => setFictional(e.target.checked)} />
+              {t("These files are fictional demo files", "இவை கற்பனைக் கோப்புகள்")}
+            </label>
+            <button disabled={!fictional} onClick={upload}>
+              {t("Add", "சேர்")} {files.length} {t(files.length === 1 ? "file" : "files", "கோப்பு")}
+            </button>
+          </>
+        )}
+        {msg && <p className="muted">{msg}</p>}
+      </div>
+    </article>
+  );
+}
+
 function Workspace({
   c,
   role,
@@ -1337,6 +1532,8 @@ function Workspace({
                   </button>
                 )}
               </article>
+              {cit && c.edit && <CaseEdit key={c.id + (c.revisions?.length || 0) + c.files.length} c={c} t={t} run={run} open={open} />}
+              <Revisions list={c.revisions || []} cit={cit} t={t} />
               <article>
                 <h3>
                   {text("Evidence")} · {c.files.length}

@@ -93,6 +93,18 @@ class StatusHistory(TimestampMixin, Base):
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
 
+class CaseRevision(TimestampMixin, Base):
+    """A change the complainant made to their complaint after submitting it.
+    Keeps the previous values so an investigator can see exactly what changed."""
+
+    __tablename__ = "case_revisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    changes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)  # {field: {"from": old, "to": new}}
+    reason: Mapped[str] = mapped_column(Text, default="")
+
+
 class ClarificationRequest(TimestampMixin, Base):
     __tablename__ = "clarification_requests"
     id: Mapped[int] = mapped_column(primary_key=True)

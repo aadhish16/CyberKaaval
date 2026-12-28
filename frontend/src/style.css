@@ -1141,3 +1141,18 @@ aside .bar {
     flex-basis: calc(100% - 40px);
   }
 }
+
+/* Citizen: change a complaint after submitting */
+.case-edit .bar { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.case-edit h3 { margin: 0; }
+.case-edit .muted, .revisions .muted { color: var(--muted, #5b6b73); font-size: 0.9em; }
+.case-edit .edit-form { display: grid; gap: 12px; margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--line, #dfe7ea); }
+.case-edit .add-files { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, #dfe7ea); }
+.case-edit .add-files > button { justify-self: start; }
+.case-edit label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.case-edit label.check input { width: auto; }
+.case-edit.locked p { margin: 0; color: var(--muted, #5b6b73); }
+.revisions .revision { padding: 10px 0; border-top: 1px solid var(--line, #dfe7ea); }
+.revisions .revision:first-of-type { border-top: 0; }
+.revisions .revision p { margin: 4px 0; overflow-wrap: anywhere; }
+.revisions s { color: var(--muted, #5b6b73); }

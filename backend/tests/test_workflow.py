@@ -180,3 +180,52 @@ def test_timestamps_carry_utc_offset(client):
     again = client.get(f"/api/drafts/{d['id']}", headers=h).json()  # read back from SQLite
     assert again["updated_at"].endswith("+00:00")
     client.delete(f"/api/drafts/{d['id']}", headers=h)
+
+
+def test_citizen_edits_case_with_history(client):
+    """A complainant can correct their complaint until the report is being written; old values are kept."""
+    h = login(client, "citizen")
+    d = client.post("/api/drafts", headers=h).json()
+    client.patch(f"/api/drafts/{d['id']}", headers=h, json={"category": "job_scam", "description": "Paid a fee.", "amount": "2000", "platform": "Telegram"})
+    ref = client.post(f"/api/drafts/{d['id']}/submit", headers=h, json={"confirm_synthetic": True}).json()["case_ref"]
+
+    r = client.patch(f"/api/my/cases/{ref}", headers=h, json={"amount": "2500", "description": "Paid a fee twice.", "reason": "Found a second receipt"})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["editable"] is True and b["reported_amount_paise"] == 250_000 and b["description"] == "Paid a fee twice."
+    ch = b["revisions"][-1]["changes"]
+    assert ch["amount"] == {"from": "₹2,000", "to": "₹2,500"} and ch["description"]["from"] == "Paid a fee."
+    assert "platform" not in ch and b["revisions"][-1]["reason"] == "Found a second receipt"
+    # no-op edit adds no revision
+    assert len(client.patch(f"/api/my/cases/{ref}", headers=h, json={"platform": "Telegram"}).json()["revisions"]) == 1
+    assert client.patch(f"/api/my/cases/{ref}", headers=h, json={"amount": "abc"}).status_code == 422
+    assert client.patch(f"/api/my/cases/{ref}", headers=h, json={"category": "nope"}).status_code == 422
+
+    # investigator sees the change and its old values
+    hi = login(client, "investigator")
+    revs = client.get(f"/api/cases/{ref}/revisions", headers=hi).json()
+    assert revs[-1]["changes"]["amount"]["from"] == "₹2,000"
+    assert client.get(f"/api/cases/{ref}", headers=hi).json()["case"]["reported_amount_paise"] == 250_000
+
+    # another citizen cannot edit it; staff cannot use the citizen route
+    assert client.patch(f"/api/my/cases/{ref}", headers=hi, json={"amount": "1"}).status_code == 403
+
+    # once the report is being written, editing and adding files lock
+    client.post(f"/api/cases/{ref}/status", headers=hi, json={"status": "under_review"})
+    client.post(f"/api/cases/{ref}/status", headers=hi, json={"status": "report_in_progress"})
+    hc = login(client, "citizen")
+    locked = client.patch(f"/api/my/cases/{ref}", headers=hc, json={"amount": "9"})
+    assert locked.status_code == 409 and locked.json()["error"]["code"] == "edit_locked"
+    up = client.post(f"/api/my/cases/{ref}/files", headers=hc, data={"confirm_synthetic": "true"}, files=[("files", ("n.txt", b"fictional", "text/plain"))])
+    assert up.status_code == 409
+    assert client.get(f"/api/my/cases/{ref}", headers=hc).json()["editable"] is False
+
+
+def test_citizen_adds_file_after_submission(client):
+    h = login(client, "citizen")
+    d = client.post("/api/drafts", headers=h).json()
+    client.patch(f"/api/drafts/{d['id']}", headers=h, json={"category": "other", "description": "Fictional test."})
+    ref = client.post(f"/api/drafts/{d['id']}/submit", headers=h, json={"confirm_synthetic": True}).json()["case_ref"]
+    up = client.post(f"/api/my/cases/{ref}/files", headers=h, data={"confirm_synthetic": "true"}, files=[("files", ("later.txt", b"fictional later note DEMO-9", "text/plain"))]).json()
+    assert up["results"][0]["ok"] and [f["filename"] for f in up["case"]["files"]] == ["later.txt"]
+    assert any("added 1 file" in x["note"] for x in up["case"]["status_history"])
