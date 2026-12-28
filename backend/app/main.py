@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import BACKEND_DIR, get_settings
-from .routers import analysis, auth, cases, chat, citizen, evidence, meta, reports
+from .routers import analysis, auth, cases, chat, citizen, evidence, help, meta, reports
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -77,7 +77,7 @@ def create_app() -> FastAPI:
         errs = [{"loc": [str(x) for x in e["loc"]], "message": e["msg"]} for e in exc.errors()]
         return JSONResponse({"error": {"code": "validation_error", "message": "Some fields are invalid.", "fields": errs}}, status_code=422)
 
-    for r in (meta, auth, citizen, cases, evidence, analysis, chat, reports):
+    for r in (meta, auth, citizen, cases, evidence, analysis, chat, reports, help):
         app.include_router(r.router)
 
     # Optional: serve a built frontend from the same origin. FRONTEND_DIST points at any static build

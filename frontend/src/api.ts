@@ -669,6 +669,12 @@ async function submitComplaint(form: FormData) {
 
 // ---------------------------------------------------------------- router
 
+// Kaaval Thunai help assistant: public, needs no sign-in and never receives case data.
+export type HelpReply = { bot: string; reply: string; language: string; suggestions: string[]; mode: "live" | "local" };
+export function helpChat(body: { message: string; history: { role: "user" | "assistant"; content: string }[]; language: "en" | "ta"; page: string }) {
+  return http<HelpReply>("POST", "/help/chat", body);
+}
+
 export async function api<T>(path: string, body?: object, binary = false, signal?: AbortSignal): Promise<T> {
   const b = body as Json;
   const r = await route(path, b, binary, signal);

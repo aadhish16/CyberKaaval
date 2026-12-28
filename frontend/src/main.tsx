@@ -31,6 +31,7 @@ import {
 import "@fontsource-variable/manrope";
 import "./style.css";
 import { LinkGraph } from "./LinkGraph";
+import { HelpBot } from "./HelpBot";
 import { api, type Summary, type Detail } from "./api";
 
 const money = (p: number | null) =>
@@ -574,6 +575,7 @@ function App() {
           )}
         </main>
       )}
+      {(!role || role === "citizen") && <HelpBot ta={ta} page={page} live={cfg.mode === "Live Gemini"} />}
     </>
   );
 }

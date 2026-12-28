@@ -95,6 +95,7 @@ Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|
 | POST | `/api/threads/{id}/ask` | `{"question"}`. Returns a message whose `payload` is an **answer** (below) |
 | POST | `/api/messages/{id}/feedback` | `{"value": "up"|"down"|null}` |
 | POST | `/api/messages/{id}/pin` | `{"pinned": true}` adds the answer to the draft report. Refused if the case data changed since the answer was given |
+| POST | `/api/help/chat` | Kaaval Thunai help assistant. No sign-in. Body `{"message", "history": [{"role", "content"}], "language": "en"\|"ta", "page"}` → `{"bot", "reply", "language", "suggestions", "mode"}`. Never reads case data; 503 with `retryable` if Gemini fails |
 | GET, POST | `/api/cases/{ref}/reports` | List, or create or refresh a draft version. Optional body `{"text": "…"}` stores the investigator's own report text with the version and prints it in the PDF |
 | GET | `/api/reports/{id}`, `/diff`, `/preview` | Content, changes since the previous version, print HTML |
 | POST | `/api/reports/{id}/transition` | `{"to", "comment"}`. Allowed moves depend on role and state. Self-approval is refused |

@@ -70,6 +70,12 @@ class ProposedUpdates(BaseModel):
     platform: str | None = None
 
 
+class HelpOut(BaseModel):
+    reply: str
+    language: str
+    suggestions: list[str] = Field(default_factory=list)
+
+
 class IntakeOut(BaseModel):
     reply: str
     language: str

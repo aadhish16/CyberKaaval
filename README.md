@@ -98,7 +98,7 @@ The Dockerfiles and `compose.yaml` are included, but Docker was not installed on
 | `AI_MODE` | What happens | Network |
 |---|---|---|
 | `local` (default) | Evidence extraction uses **labelled fixture outputs** keyed by file SHA-256. A file with no fixture is marked *needs review*, with no invented data. Q&A uses a deterministic engine over the same cited excerpts and computed totals. Every answer is labelled "Local demo (deterministic)". | None |
-| `live` | Gemini (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`) receives evidence files only after the uploader confirms the files are synthetic. It extracts fields into a Pydantic `response_schema`, writes intake chat and narratives, and answers questions from retrieved excerpts. Invalid JSON is retried once with validation feedback. | Google Gemini API |
+| `live` | Gemini (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`) receives evidence files only after the uploader confirms the files are synthetic. It extracts fields into a Pydantic `response_schema`, writes intake chat and narratives, answers questions from retrieved excerpts, and powers the Kaaval Thunai help assistant. Invalid JSON is retried once with validation feedback. | Google Gemini API |
 
 The mode never switches by itself. If a live call fails (missing key, timeout, rate limit, invalid output), the user sees a labelled error with **Retry**. The app does not fall back to fixtures in that case. `GEMINI_API_KEY` stays on the server and must never be committed.
 
@@ -118,6 +118,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 
 ## Main features
 
+- **Kaaval Thunai (காவல் துணை, "guardian companion")**: a help chatbot in the bottom-right corner for visitors and citizens (staff don't see it). It explains how to use the website: reporting, attaching files, tracking a case, answering a clarification, signing in. It replies in English, Tamil or Tanglish and offers follow-up question chips. It runs on the same Gemini key (`POST /api/help/chat`, no sign-in, rate-limited) and never receives case data. Fixed guards, independent of the model, warn against sharing OTPs, PINs or passwords, and point real victims to the 1930 helpline and cybercrime.gov.in. In `AI_MODE=local` it answers from a small built-in FAQ, labelled "Local demo".
 - **Citizen view**: chat intake in Tamil, English or Tanglish next to an autosaved form, with suggestions to apply or dismiss. File upload, a synthetic-data confirmation, status tracking with history, replies to clarification questions, and a downloadable acknowledgement. Tamil/English switch, larger text and high contrast on every page.
 - **Investigator workspace**, with these tabs:
   - Overview: reported loss, net outflow and the difference, plus **Show calculation** and the items still needing review.
@@ -133,7 +134,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `cd backend; python -m pytest -q` | **44 passed** |
+| Backend tests | `cd backend; python -m pytest -q` | **50 passed** |
 | Backend lint | `python -m ruff check .` | All checks passed |
 | UI typecheck + build | `cd frontend; npm run build` (`tsc && vite build`) | Succeeds |
 | UI against the live API | Adapter script in the browser: citizen intake and submission with a file, Gemini extraction, field accept and correct, notes, clarification round trip, Ask with sources, report submit, return, resubmit, approve, PDF export | All steps passed |
