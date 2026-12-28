@@ -550,6 +550,44 @@ textarea {
 textarea {
   min-height: 125px;
 }
+/* Incident date and time: a calendar and a scrolling time picker side by side. */
+.datetime {
+  margin-bottom: 18px;
+}
+.datetime-label {
+  display: block;
+  font-weight: 700;
+}
+.datetime-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.datetime-row label {
+  margin: 0;
+}
+.datetime-row input {
+  cursor: pointer;
+}
+.datetime-row button {
+  margin-top: 5px;
+  padding: 12px 10px;
+}
+.datetime small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted, #53677d);
+  font-weight: 500;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 strong {
   display: inline-block;
   max-width: 100%;

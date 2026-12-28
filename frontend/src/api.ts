@@ -596,7 +596,8 @@ async function threads(ref: string, b: Json) {
 
 // ---------------------------------------------------------------- downloads
 
-async function exportPdf(ref: string): Promise<Blob> {
+/** Renders the report PDF if needed and returns its report version. */
+async function readyPdf(ref: string): Promise<Json> {
   const list = await get<Json[]>(`/cases/${ref}/reports`);
   const rv = list.find((r) => r.status === "approved") || list[0];
   if (!rv) throw new Error("No report to export.");
@@ -609,7 +610,23 @@ async function exportPdf(ref: string): Promise<Blob> {
       if (now.pdf_status === "failed") throw new Error("PDF rendering failed. Try again.");
     }
   }
+  return rv;
+}
+
+async function exportPdf(ref: string): Promise<Blob> {
+  const rv = await readyPdf(ref);
   return get<Blob>(`/reports/${rv.id}/pdf`, { blob: true });
+}
+
+/**
+ * A short-lived download URL for the report PDF. Browsers (and embedded browser views) save a file
+ * reliably when they open a URL that answers "attachment", but often ignore a script clicking a link
+ * to an in-memory copy, which is how the PDF was downloaded before.
+ */
+async function exportPdfLink(ref: string): Promise<{ url: string }> {
+  const rv = await readyPdf(ref);
+  const r = await post(`/reports/${rv.id}/pdf-link`);
+  return { url: base.replace(/\/api$/, "") + r.url };
 }
 
 async function fileBlob(ref: string, id: number): Promise<Blob> {
@@ -808,6 +825,7 @@ async function route(path: string, b: Json, binary: boolean, signal?: AbortSigna
     if (rest === "chat") return chat(ref, b, signal);
     if (rest === "threads") return threads(ref, b);
     if (rest === "export") return exportPdf(ref);
+    if (rest === "export-link") return exportPdfLink(ref);
     if (rest === "acknowledgement") return get(`/my/cases/${ref}/acknowledgement`, { blob: true });
     const f = rest.match(/^files\/(-?\d+)$/);
     if (f && binary) return fileBlob(ref, Number(f[1]));

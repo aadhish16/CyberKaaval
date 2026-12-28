@@ -152,6 +152,20 @@ def test_review_workflow_and_pdf(client, db):
         assert "DRAFT" in (page.extract_text() or "")
     text = " ".join(p.extract_text() or "" for p in reader.pages)
     assert "74,000" in text and "DEMO-T03" in text
+    # A signed link lets the browser save the PDF itself; it needs no sign-in header, but it is
+    # tied to one user and report, checked again on use, and expires.
+    assert "_DRAFT" not in pdf.headers["content-disposition"]  # this version is approved
+    url = client.post(f"/api/reports/{rid}/pdf-link", headers=hr).json()["url"]
+    got = client.get(url)
+    assert got.status_code == 200 and got.content == pdf.content
+    assert got.headers["content-disposition"].startswith("attachment")
+    assert client.get(url[:-1] + ("A" if url[-1] != "A" else "B")).status_code == 403
+    from app.routers.reports import _sign
+
+    rid_s, uid_s, _, _ = url.rsplit("/", 1)[1].split(".")
+    expired = f"{rid_s}.{uid_s}.1000"
+    assert client.get(f"/api/reports/pdf/{expired}.{_sign(expired)}").status_code == 403
+    assert client.get("/api/reports/pdf/not-a-token").status_code == 403
 
 
 def test_worker_restart_resumes(client, db):

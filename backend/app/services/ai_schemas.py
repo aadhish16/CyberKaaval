@@ -63,7 +63,7 @@ class AnswerOut(BaseModel):
 
 class ProposedUpdates(BaseModel):
     category: Literal["investment_fraud", "job_scam", "impersonation", "payment_dispute", "harassment", "other"] | None = None
-    incident_date: str | None = None
+    incident_date: str | None = Field(default=None, description="YYYY-MM-DD, followed by a space and HH:MM (24-hour) only if the citizen gave a time")
     description: str | None = None
     amount: str | None = None
     currency: str | None = None

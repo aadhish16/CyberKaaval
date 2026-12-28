@@ -724,6 +724,8 @@ function Intake({ t, run, open, live, busy, back }: Props & { back: () => void }
   }, []);
   if (!ready) return <p>{saved || "Loading…"}</p>;
   function field(k: string, label: string, options?: string[]) {
+    if (k === "when")
+      return <DateTimeField label={label} value={d.when || ""} onChange={(v) => set({ ...d, when: v })} t={t} />;
     const props = {
       value: d[k] || "",
       onChange: (e: { target: { value: string } }) =>
@@ -1003,6 +1005,84 @@ function Intake({ t, run, open, live, busy, back }: Props & { back: () => void }
     </>
   );
 }
+/**
+ * Splits a stored date into a calendar date and a time. Reads "YYYY-MM-DD HH:MM" (what the pickers
+ * save) and the hand-typed forms older cases have, such as "21/12/2026 12:15 pm" or "28.12.27".
+ * Anything else is kept as free text and shown under the pickers.
+ */
+function splitWhen(v: string) {
+  const raw = (v || "").trim();
+  const m = raw.match(
+    /^(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2}))?[ T,]*(?:(\d{1,2})[:.](\d{2})(?::\d{2})?\s*(am|pm)?)?$/i,
+  );
+  if (!raw || !m || (!m[1] && !m[4] && !m[7])) return { date: "", time: "", text: raw };
+  const pad = (n: number) => String(n).padStart(2, "0");
+  let date = "";
+  if (m[1] || m[4]) {
+    const y = m[1] ? +m[1] : m[6].length === 2 ? 2000 + +m[6] : +m[6];
+    const mo = +(m[2] || m[5]);
+    const d = +(m[3] || m[4]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return { date: "", time: "", text: raw };
+    date = `${y}-${pad(mo)}-${pad(d)}`;
+  }
+  let time = "";
+  if (m[7]) {
+    let h = +m[7];
+    const ap = (m[9] || "").toLowerCase();
+    if (ap === "pm" && h < 12) h += 12;
+    if (ap === "am" && h === 12) h = 0;
+    if (h > 23 || +m[8] > 59) return { date: "", time: "", text: raw };
+    time = `${pad(h)}:${m[8]}`;
+  }
+  return { date, time, text: "" };
+}
+const localToday = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+/** Date with a calendar and time with the browser's scrolling hour/minute picker. Stored as "YYYY-MM-DD HH:MM". */
+function DateTimeField({ label, value, onChange, t }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  t: (en: string, ta: string) => string;
+}) {
+  const { date, time, text } = splitWhen(value);
+  const put = (d: string, h: string) => onChange([d, h].filter(Boolean).join(" "));
+  // Open the picker on any click in the box, not only on its small icon.
+  const pick = (e: { currentTarget: HTMLInputElement }) => {
+    try {
+      e.currentTarget.showPicker?.();
+    } catch {
+      /* the browser refused (not a user click); typing still works */
+    }
+  };
+  return (
+    <div className="datetime" role="group" aria-label={label}>
+      <span className="datetime-label">{label}</span>
+      <div className="datetime-row">
+        <label>
+          <span className="sr-only">{t("Date", "தேதி")}</span>
+          <input type="date" value={date} max={localToday()} min="2000-01-01" onClick={pick} onChange={(e) => put(e.target.value, time)} />
+        </label>
+        <label>
+          <span className="sr-only">{t("Time (optional)", "நேரம் (விருப்பம்)")}</span>
+          <input type="time" step={60} value={time} onClick={pick} onChange={(e) => put(date, e.target.value)} />
+        </label>
+        {(date || time || text) && (
+          <button type="button" className="outline" onClick={() => onChange("")}>
+            {t("Clear", "அழி")}
+          </button>
+        )}
+      </div>
+      {text && (
+        <small>
+          {t("Earlier entry", "முன்பு எழுதியது")}: “{text}”. {t("Pick the date above to replace it.", "மாற்ற மேலே தேதியைத் தேர்ந்தெடுக்கவும்.")}
+        </small>
+      )}
+    </div>
+  );
+}
 function Thumb({ sha }: { sha: string }) {
   const [src, set] = useState("");
   useEffect(() => {
@@ -1154,10 +1234,12 @@ function CaseEdit({
                 ))}
               </select>
             </label>
-            <label>
-              {t("Approximate date and time", "தேதி மற்றும் நேரம்")}
-              <input value={form.incident_date} onChange={set("incident_date")} maxLength={40} />
-            </label>
+            <DateTimeField
+              label={t("Approximate date and time", "தேதி மற்றும் நேரம்")}
+              value={form.incident_date}
+              onChange={(v) => setForm({ ...form, incident_date: v })}
+              t={t}
+            />
             <label>
               {t("Platform", "தளம்")}
               <input value={form.platform} onChange={set("platform")} maxLength={80} />
@@ -1319,15 +1401,30 @@ function Workspace({
         write("");
     });
   }
+  /** Saves a file. The link must be in the page when clicked, or some browsers ignore the click. */
+  function save(href: string, name: string) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = name;
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
   function download(route: string, extension: string) {
     run(async () => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(
+      if (route === "export") {
+        // The server answers this link with the PDF as an attachment, so every browser saves it.
+        const { url } = await api<{ url: string }>(path + "/export-link");
+        save(url, c.id + "." + extension);
+        return;
+      }
+      const href = URL.createObjectURL(
         await api<Blob>(path + "/" + route, undefined, true),
       );
-      a.download = c.id + "." + extension;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      save(href, c.id + "." + extension);
+      setTimeout(() => URL.revokeObjectURL(href), 60000);
     });
   }
   const transcript = (claims: Claim[]) =>

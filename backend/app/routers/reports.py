@@ -1,6 +1,10 @@
 """Versioned reports and the reviewer workflow."""
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import time
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..audit import audit
+from ..config import get_settings
 from ..db import get_db
 from ..models import Case, ReportVersion, ReviewAction, User
 from ..security import get_case_for, require_role, require_writable
@@ -125,14 +130,57 @@ def preview(report_id: int, user: User = Depends(staff), db: Session = Depends(g
     return HTMLResponse(render_html(rv), headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'", "X-Content-Type-Options": "nosniff"})
 
 
-@router.get("/reports/{report_id}/pdf")
-def pdf(report_id: int, user: User = Depends(staff), db: Session = Depends(get_db)):
-    rv, case = _report(db, user, report_id)
+def _pdf_response(db: Session, user: User, rv: ReportVersion, case: Case) -> Response:
     if rv.pdf_status != "ready" or not rv.pdf_path:
         raise HTTPException(409, detail={"code": "pdf_not_ready", "message": "Render the PDF first."})
     audit(db, user.id, "export_report", case.id, f"v{rv.version}")
     db.commit()
-    return Response(safe_read(rv.pdf_path), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{case.case_ref}_report_v{rv.version}_DRAFT.pdf"', "Cache-Control": "private, no-store"})
+    suffix = "" if rv.status == "approved" else "_DRAFT"
+    return Response(safe_read(rv.pdf_path), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{case.case_ref}_report_v{rv.version}{suffix}.pdf"', "Cache-Control": "private, no-store"})
+
+
+@router.get("/reports/{report_id}/pdf")
+def pdf(report_id: int, user: User = Depends(staff), db: Session = Depends(get_db)):
+    rv, case = _report(db, user, report_id)
+    return _pdf_response(db, user, rv, case)
+
+
+# A browser saves a file reliably only when it navigates to a URL that answers "attachment".
+# The API signs in with a header, which a plain link cannot send, so it hands out a link that
+# carries a short-lived signature instead: report id, user id and expiry, HMAC-signed.
+PDF_LINK_SECONDS = 120
+
+
+def _sign(payload: str) -> str:
+    key = get_settings().session_secret.encode()
+    return base64.urlsafe_b64encode(hmac.new(key, payload.encode(), hashlib.sha256).digest()[:24]).decode().rstrip("=")
+
+
+@router.post("/reports/{report_id}/pdf-link")
+def pdf_link(report_id: int, user: User = Depends(staff), db: Session = Depends(get_db)):
+    """A download URL for the rendered PDF, valid for two minutes, for this user only."""
+    rv, _ = _report(db, user, report_id)
+    if rv.pdf_status != "ready" or not rv.pdf_path:
+        raise HTTPException(409, detail={"code": "pdf_not_ready", "message": "Render the PDF first."})
+    payload = f"{rv.id}.{user.id}.{int(time.time()) + PDF_LINK_SECONDS}"
+    return {"url": f"/api/reports/pdf/{payload}.{_sign(payload)}", "expires_in": PDF_LINK_SECONDS}
+
+
+@router.get("/reports/pdf/{token}")
+def pdf_by_link(token: str, db: Session = Depends(get_db)):
+    bad = HTTPException(403, detail={"code": "link_invalid", "message": "This download link is invalid or has expired. Export the PDF again."})
+    try:
+        rid, uid, exp, sig = token.split(".")
+        payload = f"{int(rid)}.{int(uid)}.{int(exp)}"
+    except ValueError:
+        raise bad from None
+    if not hmac.compare_digest(sig, _sign(payload)) or int(exp) < time.time():
+        raise bad
+    user = db.get(User, int(uid))
+    if not user or user.role not in ("investigator", "reviewer"):
+        raise bad
+    rv, case = _report(db, user, int(rid))  # access is checked again, as if the user asked directly
+    return _pdf_response(db, user, rv, case)
 
 
 @router.get("/review/queue")

@@ -103,6 +103,7 @@ Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|
 | GET | `/api/reports/{id}`, `/diff`, `/preview` | Content, changes since the previous version, print HTML |
 | POST | `/api/reports/{id}/transition` | `{"to", "comment"}`. Allowed moves depend on role and state. Self-approval is refused |
 | POST | `/api/reports/{id}/render`; GET `/api/reports/{id}/pdf` | PDF rendering is a job; download when `pdf_status` is `ready` |
+| POST | `/api/reports/{id}/pdf-link` → `{url, expires_in}`; GET `/api/reports/pdf/{token}` | A download URL for the rendered PDF, valid for 120 seconds and signed for this user and report. It needs no sign-in header, so a plain link or browser download can use it; access is checked again when it is used. Invalid or expired → 403 `link_invalid` |
 | GET | `/api/review/queue` | Reviewer queue |
 
 ### The answer payload
