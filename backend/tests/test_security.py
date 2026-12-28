@@ -48,7 +48,7 @@ def test_cross_case_access_denied_before_model(client):
 
     get_settings().ai_mode = "live"
     get_settings().gemini_api_key = "k"
-    h = login(client, "investigator")  # Meena: assigned CK-DEMO-001 only
+    h = login(client, "investigator")  # Meena: assigned the sample cases, not CK-TEST-ISO
     for path in ("/api/cases/CK-TEST-ISO", "/api/cases/CK-TEST-ISO/evidence", "/api/cases/CK-TEST-ISO/evidence/E01/file", "/api/cases/CK-TEST-ISO/graph", "/api/cases/CK-TEST-ISO/timeline", "/api/cases/CK-TEST-ISO/transactions", "/api/cases/CK-TEST-ISO/threads"):
         assert client.get(path, headers=h).status_code == 404, path
     assert client.post("/api/cases/CK-TEST-ISO/threads", headers=h, json={}).status_code == 404
@@ -59,7 +59,7 @@ def test_cross_case_access_denied_before_model(client):
     assert client.get(f"/api/threads/{th['id']}/messages", headers=h).status_code == 404
     assert calls == []
     listing = client.get("/api/cases", headers=h).json()
-    assert [c["ref"] for c in listing["items"] if c["ref"].startswith("CK-DEMO")] == ["CK-DEMO-001"]
+    assert [c["ref"] for c in listing["items"] if c["ref"].startswith("CK-DEMO")] == ["CK-DEMO-003", "CK-DEMO-001"]
 
 
 def test_other_case_phrase_never_leaks(client, db):

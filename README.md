@@ -41,7 +41,7 @@ py -3.12 -m venv .venv            # macOS/Linux: python3.12 -m venv .venv
 pip install -r requirements.txt
 python -m playwright install chromium   # used only for report PDFs
 copy .env.example .env             # macOS/Linux: cp .env.example .env
-python -m scripts.seed             # creates the 3 fictional demo accounts + CK-DEMO-001 (idempotent)
+python -m scripts.seed             # creates the 3 fictional demo accounts + 2 sample cases (idempotent)
 uvicorn app.main:app --port 8000
 ```
 
@@ -82,7 +82,7 @@ Citizen files ──► Investigator checks evidence ──► (clarification �
 6. **Reviewer** approves (*Approved*) or returns it with comments (*Changes requested*); the investigator revises and resubmits as a new version. A reviewer can never approve their own report.
 7. After approval, staff can **export the PDF**, and the investigator can reopen the case with a reason. Export PDF downloads through a signed link that lasts two minutes, so the browser saves the file itself.
 
-`python -m scripts.seed --reset` deletes **only** demo data (data belonging to the three demo accounts, and the sample case) and seeds it again. Citizen accounts you register yourself are not removed.
+`python -m scripts.seed --reset` deletes **only** demo data (data belonging to the three demo accounts, and the sample cases) and seeds it again. Citizen accounts you register yourself are not removed.
 
 ### Docker (not tested on the build machine)
 
@@ -125,8 +125,10 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
   - Evidence: each file's extracted values, with accept, correct or reject (a reason is required) and retry or cancel for analysis.
   - Transactions: the ledger (out − in = net), each row with source chips such as `E03 · row 4` that open the original with that row highlighted.
   - Timeline and Link graph: records linked to the files they came from, as a graph or an accessible table, with a "ledger matches only" filter.
+  - **Cross-case**: identifiers that appear in more than one case assigned to the officer, each quoted and cited in every case. It covers phone numbers, email addresses, UPI IDs, payment references, bank account numbers, websites and identical files. For example, the sample cases CK-DEMO-001 and CK-DEMO-003 share the reference `DEMO-T03` and the UPI ID `growth.demo@fictional`. Clicking a source opens the original, also in the other case. The case list shows the same matches for all of the officer's cases. Matching is plain code, not Gemini. It never reads, counts or mentions a case the officer cannot open, it ignores values an investigator rejected or corrected, and it says that a match is a lead, not proof.
   - Ask CyberKaaval: suggested questions, threads you can rename or delete, answers whose every claim is labelled and cited, and helpful/incorrect feedback.
-  - Reports: write the report, submit, compare revisions, approve or return, export PDF. Activity: the audit history.
+  - **Documents**: letter and email drafts filled from the case records. Seven built-in templates (four letters, one of them in Tamil, and three emails) plus your own reusable templates with placeholders such as `{{case_ref}}`. A draft lists what is still to fill in and warns if the case changed after it was made. Letters download as Word (`.docx`) and emails as an unsent `.eml` draft. The app never sends anything, and every file is marked "DRAFT · SYNTHETIC DATA".
+  - Reports: write the report, submit, compare revisions, approve or return, export PDF or **Word (DOCX)**. Activity: the audit history.
 - **Review workflow**: Draft → Submitted → In review ⇄ Awaiting clarification → Pending approval → Approved for demo (or Returned). A reviewer cannot approve their own report, and an approval applies to one exact version (content hash). Reports are bilingual and rendered to PDF by headless Chromium, with "DRAFT · SYNTHETIC DATA" on every page.
 - **Security**: Argon2 passwords, session plus CSRF or Bearer auth, the same 404 for "missing" and "not yours", rate limits, content sniffing and size, page and pixel limits on uploads, a path-traversal guard, and an audit trail.
 
@@ -134,7 +136,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `cd backend; python -m pytest -q` | **55 passed** |
+| Backend tests | `cd backend; python -m pytest -q` | **86 passed** |
 | Backend lint | `python -m ruff check .` | All checks passed |
 | UI typecheck + build | `cd frontend; npm run build` (`tsc && vite build`) | Succeeds |
 | UI against the live API | Adapter script in the browser: citizen intake and submission with a file, Gemini extraction, field accept and correct, notes, clarification round trip, Ask with sources, report submit, return, resubmit, approve, PDF export | All steps passed |
@@ -145,6 +147,8 @@ Measurements and their limits are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
 ## Known limitations
 
+- Cross-case matching is exact after normalising. It does not match masked IDs (`grow****@bank`), a phone number written as 12 digits without a `+` or a space (UPI references look the same), or names.
+- Letters and emails are drafts to check and edit. Text is filled from templates, not written by Gemini.
 - Live Gemini has been checked on one sample case with a free-tier key, which is a smoke test, not an accuracy benchmark. Google can return 503 under load; the app retries once, then shows a labelled **Retry**.
 - Single-process SQLite and one background worker thread. That suits a demo, not concurrent multi-user production.
 - Rate limits are kept in memory and reset when the server restarts.

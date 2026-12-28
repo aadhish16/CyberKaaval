@@ -29,11 +29,14 @@ import {
   Plus,
   Trash2,
   PencilLine,
+  Waypoints,
+  FileSignature,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
 import { LinkGraph } from "./LinkGraph";
 import { HelpBot } from "./HelpBot";
+import { CrossCase, Documents, saveFile } from "./CaseTools";
 import { addMyCaseFiles, api, editMyCase, fieldName, flushDraft, revisionValue, type Summary, type Detail, type DraftFile, type Revision } from "./api";
 
 const money = (p: number | null) =>
@@ -52,6 +55,8 @@ const tabIcons: Record<string, typeof Files> = {
   Timeline: Clock3,
   "Link graph": Network,
   "Ask CyberKaaval": MessagesSquare,
+  "Cross-case": Waypoints,
+  Documents: FileSignature,
   Reports: ListChecks,
   Activity: History,
 };
@@ -80,7 +85,8 @@ function App() {
     [day, daySet] = useState(""),
     [category, cat] = useState(""),
     [agent, assign] = useState(""),
-    [draft, draftCard] = useState<DraftCard | null>(null);
+    [draft, draftCard] = useState<DraftCard | null>(null),
+    [jump, setJump] = useState<{ ref: string; source: string }>();
   const role = sessionStorage.role as keyof typeof roles;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -116,6 +122,13 @@ function App() {
   async function open(id: string) {
     select(await api<Detail>("/cases/" + id));
     go("case");
+  }
+  /** Opens a case at one of its sources, e.g. from a cross-case match. */
+  function goTo(ref: string, source: string) {
+    run(async () => {
+      if (c?.id !== ref) await open(ref);
+      setJump({ ref, source });
+    });
   }
   useEffect(() => {
     run(async () => {
@@ -583,6 +596,14 @@ function App() {
                   </button>
                 ))}
               </article>
+              {(role === "investigator" || role === "reviewer") && list.length > 1 && (
+                <article>
+                  <h3>
+                    <Waypoints /> {t("Shared across your cases", "உங்கள் வழக்குகளில் பொதுவானவை")}
+                  </h3>
+                  <CrossCase t={t} goTo={goTo} />
+                </article>
+              )}
             </>
           )}
           {["case", "new"].includes(page) && (
@@ -616,6 +637,9 @@ function App() {
                 open,
                 busy,
                 live: cfg.mode === "Live Gemini",
+                goTo,
+                jump: jump?.ref === c.id ? jump.source : undefined,
+                jumped: () => setJump(undefined),
               }}
             />
           )}
@@ -659,6 +683,8 @@ const translations: Record<string, string> = {
   Timeline: "காலவரிசை",
   "Link graph": "தொடர்புகள்",
   "Ask CyberKaaval": "கேள்வி கேளுங்கள்",
+  "Cross-case": "பிற வழக்குகளுடன் தொடர்பு",
+  Documents: "ஆவணங்கள்",
   Reports: "அறிக்கைகள்",
   Activity: "செயல்பாடுகள்",
 };
@@ -1311,7 +1337,13 @@ function Workspace({
   open,
   live,
   busy,
+  goTo,
+  jump,
+  jumped,
 }: Props & {
+  goTo: (ref: string, source: string) => void;
+  jump?: string;
+  jumped: () => void;
   c: Detail;
   role: string;
   ta: boolean;
@@ -1376,6 +1408,12 @@ function Workspace({
       scale(1);
     });
   }
+  useEffect(() => {
+    // Arrived from a cross-case match: show its source once the case has finished loading.
+    if (!jump || busy) return;
+    jumped();
+    source(jump);
+  }, [jump, busy]);
   /** A list of source chips, each source once (a key must be unique among siblings). */
   function chips(list: string[]) {
     return [...new Set(list)].map(chip);
@@ -1401,29 +1439,18 @@ function Workspace({
         write("");
     });
   }
-  /** Saves a file. The link must be in the page when clicked, or some browsers ignore the click. */
-  function save(href: string, name: string) {
-    const a = document.createElement("a");
-    a.href = href;
-    a.download = name;
-    a.rel = "noopener";
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
   function download(route: string, extension: string) {
     run(async () => {
-      if (route === "export") {
-        // The server answers this link with the PDF as an attachment, so every browser saves it.
-        const { url } = await api<{ url: string }>(path + "/export-link");
-        save(url, c.id + "." + extension);
+      if (route === "export" || route === "docx") {
+        // The server answers this link with the file as an attachment, so every browser saves it.
+        const { url } = await api<{ url: string }>(`${path}/${route}-link`);
+        saveFile(url, c.id + "." + extension);
         return;
       }
       const href = URL.createObjectURL(
         await api<Blob>(path + "/" + route, undefined, true),
       );
-      save(href, c.id + "." + extension);
+      saveFile(href, c.id + "." + extension);
       setTimeout(() => URL.revokeObjectURL(href), 60000);
     });
   }
@@ -1492,7 +1519,9 @@ function Workspace({
         "Transactions",
         "Timeline",
         "Link graph",
+        "Cross-case",
         "Ask CyberKaaval",
+        "Documents",
         "Reports",
         "Activity",
       ];
@@ -1813,6 +1842,15 @@ function Workspace({
               money={money}
             />
           )}
+          {tab === "Cross-case" && (
+            <article>
+              <h3>{t("Identifiers shared with other cases", "பிற வழக்குகளுடன் பொதுவான அடையாளங்கள்")}</h3>
+              <CrossCase caseId={c.id} t={t} goTo={goTo} />
+            </article>
+          )}
+          {tab === "Documents" && (
+            <Documents caseId={c.id} {...{ t, run, busy }} openReports={() => change("Reports")} />
+          )}
           {tab === "Ask CyberKaaval" && (
             <article>
               <div className="bar">
@@ -2005,6 +2043,12 @@ function Workspace({
                 <button onClick={() => download("export", "pdf")}>
                   <Download />
                   Export PDF
+                </button>
+              )}
+              {role !== "sample" && c.versions.length > 0 && (
+                <button className="outline" onClick={() => download("docx", "docx")}>
+                  <Download />
+                  {t("Export Word (DOCX)", "Word (DOCX) பதிவிறக்கு")}
                 </button>
               )}
               {c.versions.length > 1 && (

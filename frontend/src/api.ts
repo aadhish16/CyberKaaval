@@ -786,6 +786,55 @@ export async function addMyCaseFiles(ref: string, files: File[]) {
   return (r.results || []) as { filename: string; ok: boolean; duplicate?: boolean; error?: { message?: string } }[];
 }
 
+// ---------------------------------------------------------------- cross-case matches, letters and emails
+
+export type CrossCaseResult = {
+  cases_checked: number;
+  notice: string;
+  matches: {
+    type: string;
+    label: string;
+    value: string;
+    same_complainant: boolean;
+    cases: { ref: string; title: string; complainant: string; sources: { evidence_id: string; location: string; file: string | null; text: string }[] }[];
+  }[];
+};
+/** Shared identifiers across the officer's cases; with a case, only the ones that case holds. */
+export const crossCase = (ref?: string) => get<CrossCaseResult>(ref ? `/cases/${ref}/cross-case` : "/cross-case");
+
+export type DocTemplate = { id: string; kind: "letter" | "email"; name: string; subject: string; body: string; builtin: boolean };
+export type DocDraft = {
+  id: number;
+  case_ref: string;
+  kind: "letter" | "email";
+  recipient: string;
+  subject: string;
+  body: string;
+  author: string;
+  can_edit: boolean;
+  unfilled: string[];
+  outdated: boolean;
+  updated_at: string;
+};
+export const listTemplates = () => get<{ templates: DocTemplate[]; placeholders: { name: string; label: string }[] }>("/doc-templates");
+export const saveTemplate = ({ id, kind, name, subject, body }: Omit<DocTemplate, "builtin">) =>
+  id ? patch<DocTemplate>(`/doc-templates/${id}`, { kind, name, subject, body }) : post<DocTemplate>("/doc-templates", { kind, name, subject, body });
+export const deleteTemplate = (id: string) => del(`/doc-templates/${id}`);
+export const listDocs = (ref: string) => get<DocDraft[]>(`/cases/${ref}/documents`);
+export const createDoc = (ref: string, template_id: string) => post<DocDraft>(`/cases/${ref}/documents`, { template_id });
+export const saveDoc = (id: number, body: { recipient: string; subject: string; body: string }) => patch<DocDraft>(`/documents/${id}`, body);
+export const deleteDoc = (id: number) => del(`/documents/${id}`);
+const absolute = (url: string) => base.replace(/\/api$/, "") + url;
+export const docLink = async (id: number) => absolute((await post(`/documents/${id}/link`)).url);
+
+/** Download URL for the approved report as Word, or the latest version if none is approved. */
+async function exportDocxLink(ref: string): Promise<{ url: string }> {
+  const list = await get<Json[]>(`/cases/${ref}/reports`);
+  const rv = list.find((r) => r.status === "approved") || list[0];
+  if (!rv) throw new Error("No report to export.");
+  return { url: absolute((await post(`/reports/${rv.id}/docx-link`)).url) };
+}
+
 export function helpChat(body: { message: string; history: { role: "user" | "assistant"; content: string }[]; language: "en" | "ta"; page: string }) {
   return http<HelpReply>("POST", "/help/chat", body);
 }
@@ -826,6 +875,7 @@ async function route(path: string, b: Json, binary: boolean, signal?: AbortSigna
     if (rest === "threads") return threads(ref, b);
     if (rest === "export") return exportPdf(ref);
     if (rest === "export-link") return exportPdfLink(ref);
+    if (rest === "docx-link") return exportDocxLink(ref);
     if (rest === "acknowledgement") return get(`/my/cases/${ref}/acknowledgement`, { blob: true });
     const f = rest.match(/^files\/(-?\d+)$/);
     if (f && binary) return fileBlob(ref, Number(f[1]));

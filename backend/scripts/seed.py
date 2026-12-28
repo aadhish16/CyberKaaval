@@ -1,4 +1,4 @@
-"""Create the three demo accounts and the synthetic sample case, then process their evidence (local fixtures).
+"""Create the three demo accounts and the two synthetic sample cases, then process their evidence (local fixtures).
 
 Usage (from backend/):
   python -m scripts.seed            # migrate + seed if missing
@@ -49,7 +49,10 @@ def reset(db) -> None:
     db.flush()
     for s in db.scalars(select(AuthSession).where(AuthSession.user_id.in_(demo_ids))):
         db.delete(s)
-    from app.models import AuditEntry, ChatThread
+    from app.models import AuditEntry, ChatThread, DocTemplate
+
+    for tpl in db.scalars(select(DocTemplate).where(DocTemplate.owner_id.in_(demo_ids))):
+        db.delete(tpl)
 
     for t in db.scalars(select(ChatThread).where(ChatThread.user_id.in_(demo_ids))):
         db.delete(t)
@@ -88,6 +91,22 @@ def seed(db) -> None:
         for f in sorted((FIX / "CK-DEMO-001").iterdir()):
             desc = {"E01": "Tamil complaint, page 1", "E02": "Chat screenshot, messages 1-4", "E03": "Sample bank statement", "E04": "UPI receipt", "E05": "UPI receipt", "E06": "Chat screenshot, messages 5-8"}[f.name[:3]]
             add_evidence(db, c, f.read_bytes(), f.name, users["citizen"].id, desc, cloud_confirmed=True)
+
+    # A second victim of the same fictional scheme, so cross-case matching has something to find. She has no
+    # account: demo citizens stay limited to Arun.
+    if not db.scalar(select(Case).where(Case.case_ref == "CK-DEMO-003")):
+        c = Case(
+            case_ref="CK-DEMO-003", title="GoldGrowth plan · second complaint", category="investment_fraud", status="under_review", city="Coimbatore",
+            platform="WhatsApp (fictional chat)", incident_date="2026-12-17 to 2026-12-18", complainant_name="Kavya R (fictional)",
+            narrative="A GoldGrowth agent promised 20% every week and showed me another member's payment as proof. I sent ₹12,000 and got nothing back.",
+            narrative_language="en", reported_amount_paise=1_200_000, investigator_id=users["investigator"].id, reviewer_id=users["reviewer"].id, is_sample=True,
+        )
+        db.add(c)
+        db.flush()
+        db.add(StatusHistory(case_id=c.id, status="submitted", note="Complaint received (demo)."))
+        db.add(StatusHistory(case_id=c.id, status="under_review", note="An investigator is reviewing the files.", actor_id=users["investigator"].id))
+        for f, desc in (("E01_chat_messages_1-4.png", "Chat screenshot, messages 1-4"), ("E02_statement.csv", "Sample bank statement")):
+            add_evidence(db, c, (FIX / "CK-DEMO-003" / f).read_bytes(), f, users["investigator"].id, desc, cloud_confirmed=True)
 
     db.commit()
 

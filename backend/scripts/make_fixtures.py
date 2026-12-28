@@ -228,6 +228,40 @@ def ext_j01() -> dict:
     }
 
 
+# ---------- third case: shares a payment reference and a UPI ID with CK-DEMO-001 ----------
+K_MSGS = [
+    {"n": 1, "from": "them", "who": "GoldGrowth Support", "ts": "17 Dec 2026 10:20", "text": "Hello Kavya! Our plan pays 20% every week. Questions? Call +91 90000 00123."},
+    {"n": 2, "from": "me", "who": "Kavya", "ts": "17 Dec 2026 10:41", "text": "How do I know this is real?"},
+    {"n": 3, "from": "them", "who": "GoldGrowth Support", "ts": "17 Dec 2026 10:44", "text": "Here is proof from another member. Payment reference DEMO-T03, ₹50,000."},
+    {"n": 4, "from": "them", "who": "GoldGrowth Support", "ts": "18 Dec 2026 09:05", "text": "Send ₹12,000 to growth.demo@fictional to activate your plan."},
+]
+
+
+def ext_k01() -> dict:
+    base = {"location_type": "message", "currency": None, "reference": None, "direction": None, "uncertain_fields": []}
+    return {
+        "document_language": "en",
+        "excerpts": _msg_excerpts(K_MSGS),
+        "candidates": [
+            {**base, "field_type": "offer", "location_index": 1, "visible_text": K_MSGS[0]["text"], "date": "2026-12-17", "time": "10:20", "amount": None, "counterparty_alias": "GoldGrowth Support"},
+            {**base, "field_type": "payment_request", "location_index": 4, "visible_text": K_MSGS[3]["text"], "date": "2026-12-18", "time": "09:05", "amount": "12000.00", "currency": "INR", "direction": "debit", "counterparty_alias": "growth.demo@fictional"},
+        ],
+    }
+
+
+def third_case() -> list[tuple[str, Path, str, dict | None]]:
+    c3 = OUT / "CK-DEMO-003"
+    c3.mkdir(parents=True, exist_ok=True)
+    chat, stmt = c3 / "E01_chat_messages_1-4.png", c3 / "E02_statement.csv"
+    chat_screenshot(chat, "GoldGrowth Support (fictional)", K_MSGS)
+    statement_csv(stmt, [("2026-12-18", "DEMO-K01", "debit", "12000.00", "INR")])
+    return [("CK-DEMO-003", chat, "Chat screenshot, messages 1-4", ext_k01()), ("CK-DEMO-003", stmt, "Sample bank statement", None)]
+
+
+def manifest_entry(case: str, path: Path, desc: str, ext: dict | None) -> tuple[str, dict]:
+    return hashlib.sha256(path.read_bytes()).hexdigest(), {"case": case, "file": path.relative_to(OUT).as_posix(), "description": desc, "extraction": ext}
+
+
 def main() -> int:
     c1 = OUT / "CK-DEMO-001"
     c2 = OUT / "CK-DEMO-002"
@@ -263,6 +297,8 @@ def main() -> int:
     statement_csv(p, [("2026-12-02", "DEMO-J01", "debit", "3500.00", "INR")])
     files.append(("CK-DEMO-002", p, "Sample bank statement", None))
 
+    files += third_case()
+
     # Test variants: blurred receipt (no fixture -> must go to manual review) and a conflicting reference.
     blur = Image.open(c1 / "E04_receipt_DEMO-T03.png").resize((60, 82)).resize((600, 820))
     blur.save(extra / "blurred_receipt.png")
@@ -274,10 +310,7 @@ def main() -> int:
     chat_screenshot(p, "Unknown sender (fictional)", inj)
     files.append(("test", p, "Chat with embedded instruction", {"document_language": "en", "excerpts": _msg_excerpts(inj), "candidates": []}))
 
-    manifest = {}
-    for case, path, desc, ext in files:
-        sha = hashlib.sha256(path.read_bytes()).hexdigest()
-        manifest[sha] = {"case": case, "file": path.relative_to(OUT).as_posix(), "description": desc, "extraction": ext}
+    manifest = dict(manifest_entry(*f) for f in files)
     (OUT / "fixture_outputs.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     with zipfile.ZipFile(OUT / "CK-DEMO-001_evidence_pack.zip", "w", zipfile.ZIP_DEFLATED) as z:

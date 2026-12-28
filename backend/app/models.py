@@ -304,6 +304,33 @@ class ReviewAction(TimestampMixin, Base):
     comment: Mapped[str] = mapped_column(Text, default="")
 
 
+class DocTemplate(TimestampMixin, Base):
+    """A reusable letter or email an officer wrote. Private to its owner; built-in templates live in code."""
+
+    __tablename__ = "doc_templates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # letter | email
+    name: Mapped[str] = mapped_column(String(120))
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+
+
+class DocDraft(TimestampMixin, Base):
+    """A letter or email draft for one case. Nothing is ever sent from the app."""
+
+    __tablename__ = "doc_drafts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(10))  # letter | email
+    recipient: Mapped[str] = mapped_column(String(500), default="")
+    subject: Mapped[str] = mapped_column(String(300), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    data_version: Mapped[int] = mapped_column(Integer, default=1)  # case data the draft was filled from
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
 class AuditEntry(TimestampMixin, Base):
     __tablename__ = "audit_entries"
     id: Mapped[int] = mapped_column(primary_key=True)

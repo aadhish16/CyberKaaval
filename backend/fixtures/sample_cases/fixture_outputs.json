@@ -401,5 +401,79 @@
       ],
       "candidates": []
     }
+  },
+  "33774cd778b5b425218b5878464d0067bb7c62a4063a24ab8549360877656531": {
+    "case": "CK-DEMO-003",
+    "file": "CK-DEMO-003/E01_chat_messages_1-4.png",
+    "description": "Chat screenshot, messages 1-4",
+    "extraction": {
+      "document_language": "en",
+      "excerpts": [
+        {
+          "location_type": "message",
+          "location_index": 1,
+          "text": "[17 Dec 2026 10:20] GoldGrowth Support: Hello Kavya! Our plan pays 20% every week. Questions? Call +91 90000 00123.",
+          "language": "en",
+          "translation_en": null
+        },
+        {
+          "location_type": "message",
+          "location_index": 2,
+          "text": "[17 Dec 2026 10:41] Kavya: How do I know this is real?",
+          "language": "en",
+          "translation_en": null
+        },
+        {
+          "location_type": "message",
+          "location_index": 3,
+          "text": "[17 Dec 2026 10:44] GoldGrowth Support: Here is proof from another member. Payment reference DEMO-T03, ₹50,000.",
+          "language": "en",
+          "translation_en": null
+        },
+        {
+          "location_type": "message",
+          "location_index": 4,
+          "text": "[18 Dec 2026 09:05] GoldGrowth Support: Send ₹12,000 to growth.demo@fictional to activate your plan.",
+          "language": "en",
+          "translation_en": null
+        }
+      ],
+      "candidates": [
+        {
+          "location_type": "message",
+          "currency": null,
+          "reference": null,
+          "direction": null,
+          "uncertain_fields": [],
+          "field_type": "offer",
+          "location_index": 1,
+          "visible_text": "Hello Kavya! Our plan pays 20% every week. Questions? Call +91 90000 00123.",
+          "date": "2026-12-17",
+          "time": "10:20",
+          "amount": null,
+          "counterparty_alias": "GoldGrowth Support"
+        },
+        {
+          "location_type": "message",
+          "currency": "INR",
+          "reference": null,
+          "direction": "debit",
+          "uncertain_fields": [],
+          "field_type": "payment_request",
+          "location_index": 4,
+          "visible_text": "Send ₹12,000 to growth.demo@fictional to activate your plan.",
+          "date": "2026-12-18",
+          "time": "09:05",
+          "amount": "12000.00",
+          "counterparty_alias": "growth.demo@fictional"
+        }
+      ]
+    }
+  },
+  "9d4ea0587d0854e4446cb56c8815b56636198b970f5fceedfe0253de2f00117f": {
+    "case": "CK-DEMO-003",
+    "file": "CK-DEMO-003/E02_statement.csv",
+    "description": "Sample bank statement",
+    "extraction": null
   }
 }

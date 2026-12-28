@@ -104,6 +104,12 @@ Other auth routes: `POST /api/auth/demo-login {"account": "citizen|investigator|
 | POST | `/api/reports/{id}/transition` | `{"to", "comment"}`. Allowed moves depend on role and state. Self-approval is refused |
 | POST | `/api/reports/{id}/render`; GET `/api/reports/{id}/pdf` | PDF rendering is a job; download when `pdf_status` is `ready` |
 | POST | `/api/reports/{id}/pdf-link` → `{url, expires_in}`; GET `/api/reports/pdf/{token}` | A download URL for the rendered PDF, valid for 120 seconds and signed for this user and report. It needs no sign-in header, so a plain link or browser download can use it; access is checked again when it is used. Invalid or expired → 403 `link_invalid` |
+| GET | `/api/cases/{ref}/cross-case`; `/api/cross-case` | Identifiers this case shares with others, or all shared identifiers. Returns `{cases_checked, notice, matches: [{type, label, value, same_complainant, cases: [{ref, title, complainant, sources: [{evidence_id, location, file, text}]}]}]}`. `type` is `phone, email, upi, reference, account, website` or `file`. Only cases the user may open are compared. `evidence_id` is `Complaint` when the match is in the narrative |
+| GET, POST | `/api/doc-templates`; PATCH, DELETE `/api/doc-templates/{id}` | Built-in templates, the user's own templates, and the list of `placeholders`. Body `{"kind": "letter"\|"email", "name", "subject", "body"}`. 422 `unknown_placeholder` for a name that does not exist |
+| GET, POST | `/api/cases/{ref}/documents` | Letter and email drafts. POST `{"template_id"}` fills a template from the case. A draft has `unfilled` (what still needs completing), `outdated` (the case changed since) and `can_edit` |
+| PATCH, DELETE | `/api/documents/{id}` | Author only. PATCH any of `recipient, subject, body` |
+| GET | `/api/documents/{id}/file`; `/api/reports/{id}/docx` | Letter or report as `.docx`, email as an unsent `.eml` |
+| POST | `/api/documents/{id}/link`; `/api/reports/{id}/docx-link` → `{url, expires_in}` | Signed download URL (`/api/downloads/{token}`), valid for 120 seconds, with the same rules as `pdf-link` |
 | GET | `/api/review/queue` | Reviewer queue |
 
 ### The answer payload

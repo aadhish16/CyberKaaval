@@ -1194,3 +1194,19 @@ aside .bar {
 .revisions .revision:first-of-type { border-top: 0; }
 .revisions .revision p { margin: 4px 0; overflow-wrap: anywhere; }
 .revisions s { color: var(--muted, #5b6b73); }
+/* Cross-case matches and document drafts. */
+.shared-value {
+  overflow-wrap: anywhere;
+}
+.shared-case small {
+  display: block;
+  margin: 2px 0 8px;
+}
+.shared-case q {
+  display: block;
+  margin: 2px 0 12px;
+  overflow-wrap: anywhere;
+}
+textarea.recipient {
+  min-height: 80px;
+}
