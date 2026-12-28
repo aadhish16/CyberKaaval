@@ -8,8 +8,6 @@ An investigator opens a complaint, two payment receipts, a bank statement and so
 
 *Last updated: 28 December 2026.*
 
-(This project was specified as "SAANDRU". It was renamed CyberKaaval: the sample case is `CK-DEMO-001`. The original concept README is kept at [docs/SAANDRU_README_original.md](docs/SAANDRU_README_original.md).)
-
 ---
 
 ## Repository layout: separate backend and frontend
