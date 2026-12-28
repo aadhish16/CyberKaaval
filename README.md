@@ -1,10 +1,12 @@
-﻿# CyberKaaval Â· à®šà¯ˆà®ªà®°à¯à®•à®¾à®µà®²à¯
+# CyberKaaval · சைபர்காவல்
 
 **A Gemini-powered cybercrime investigation assistant for Tamil and English. Demo, synthetic data only.**
 
-> **Demo Â· Synthetic data only Â· No official complaint is filed.** CyberKaaval is a hackathon prototype. It is not connected to any police, bank, messaging or payment system. Every person, account, reference and file in it is fictional. It does not score guilt. A person decides what goes into a report.
+> **Demo · Synthetic data only · No official complaint is filed.** CyberKaaval is a hackathon prototype. It is not connected to any police, bank, messaging or payment system. Every person, account, reference and file in it is fictional. It does not score guilt. A person decides what goes into a report.
 
-An investigator opens a complaint, two payment receipts, a bank statement and some chat screenshots. The complaint says â‚¹75,000 was lost, but the statement shows a net outflow of â‚¹74,000. **Which figure belongs in the report, and why?** CyberKaaval puts the evidence on one timeline and reconciles the money with integer arithmetic. It answers questions in Tamil, English or Tanglish, and every claim opens the exact page, row or message it came from.
+An investigator opens a complaint, two payment receipts, a bank statement and some chat screenshots. The complaint says ₹75,000 was lost, but the statement shows a net outflow of ₹74,000. **Which figure belongs in the report, and why?** CyberKaaval puts the evidence on one timeline and reconciles the money with integer arithmetic. It answers questions in Tamil, English or Tanglish, and every claim opens the exact page, row or message it came from.
+
+*Last updated: 28 December 2026.*
 
 (This project was specified as "SAANDRU". It was renamed CyberKaaval: the sample case is `CK-DEMO-001`. The original concept README is kept at [docs/SAANDRU_README_original.md](docs/SAANDRU_README_original.md).)
 
@@ -41,7 +43,7 @@ py -3.12 -m venv .venv            # macOS/Linux: python3.12 -m venv .venv
 pip install -r requirements.txt
 python -m playwright install chromium   # used only for report PDFs
 copy .env.example .env             # macOS/Linux: cp .env.example .env
-python -m scripts.seed             # creates fictional demo accounts + CK-DEMO-001/002 (idempotent)
+python -m scripts.seed             # creates the 3 fictional demo accounts + CK-DEMO-001 (idempotent)
 uvicorn app.main:app --port 8000
 ```
 
@@ -52,15 +54,37 @@ npm install
 npm run dev                        # http://localhost:3000  (proxies /api to :8000)
 ```
 
-Open http://localhost:3000 and choose **Explore sample case**, or sign in with a demo account. The classic UI still works against the same backend: `cd frontend-classic; npm install; npm run dev` (http://localhost:5173).
+Open http://localhost:3000 and choose **Explore sample case** (signs in as Meena and opens CK-DEMO-001), or use **Sign in → Demo accounts**. The classic UI still works against the same backend: `cd frontend-classic; npm install; npm run dev` (http://localhost:5173).
 
-| Demo account (fictional) | Email | Role |
-|---|---|---|
-| Arun K | `arun.citizen@demo.cyberkaaval.local` | Citizen (prefers Tamil) |
-| Meena S | `meena.investigator@demo.cyberkaaval.local` | Investigator, CK-DEMO-001 |
-| Ravi P | `ravi.reviewer@demo.cyberkaaval.local` | Reviewing officer |
+To use live Gemini, set `AI_MODE=live` and `GEMINI_API_KEY=…` in `backend/.env` and restart the backend. The UI shows "Live Gemini" or "Local demo" in the header.
 
-The password for all demo accounts is `demo-password-2026`. `python -m scripts.seed --reset` deletes **only** demo data and seeds it again.
+## Demo accounts and workflow
+
+| UI button | Person (fictional) | Email | Can do |
+|---|---|---|---|
+| Citizen | Arun K | `arun.citizen@demo.cyberkaaval.local` | File a complaint, track it, answer clarification questions |
+| Assigned investigator | Meena S | `meena.investigator@demo.cyberkaaval.local` | Check evidence, ask questions, write and submit the report. Every new complaint is assigned to her |
+| Reviewing officer | Ravi P | `ravi.reviewer@demo.cyberkaaval.local` | Approve a submitted report or return it with comments |
+
+The password for all three is `demo-password-2026`. Citizens can also create their own fictional account on the Sign in page.
+
+```
+Citizen files ──► Investigator checks evidence ──► (clarification ⇄ citizen) ──► Investigator submits report
+                                                                                        │
+                    Approved ◄── Reviewer approves ◄────────────────────────────────────┤
+                                                                                        │
+                    Investigator revises (v2) ◄── Reviewer returns with comments ◄──────┘
+```
+
+1. **Citizen** describes the incident in Tamil, English or Tanglish. Gemini suggests category, platform, date and amount; the citizen applies or dismisses each. They attach files, confirm the data is synthetic, and submit. Status: *Submitted*.
+2. **Evidence is analysed**: Gemini reads receipts and screenshots, bank-statement CSVs are parsed locally, and totals are computed in integer paise.
+3. **Investigator** starts the review (*Investigating*), accepts, corrects or rejects each extracted value with a reason, and asks CyberKaaval questions. Notes and flags are private to staff.
+4. If something is unclear, the investigator **requests clarification** (*Awaiting clarification*); the citizen's reply appears in Activity.
+5. The investigator writes the report and **submits for review** (*Pending approval*).
+6. **Reviewer** approves (*Approved*) or returns it with comments (*Changes requested*); the investigator revises and resubmits as a new version. A reviewer can never approve their own report.
+7. After approval, staff can **export the PDF**, and the investigator can reopen the case with a reason.
+
+`python -m scripts.seed --reset` deletes **only** demo data (data belonging to the three demo accounts, and the sample case) and seeds it again. Citizen accounts you register yourself are not removed.
 
 ### Docker (not tested on the build machine)
 
@@ -89,23 +113,22 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 ## What the assistant may and may not say
 
 - **Money comes from code, never from the model.** All amounts are integer paise. Totals, net outflow and duplicate detection are computed deterministically (`backend/app/services/reconcile.py`). The model gets these totals as data.
-- **Every claim is checked before it is shown.** A citation must name evidence in *this* case at a location that exists, such as `E03 Â· rows 4-5`. Every amount in the claim must match the cited records or a computed total. Claims that fail are **withheld** and listed with the reason.
+- **Every claim is checked before it is shown.** A citation must name evidence in *this* case at a location that exists, such as `E03 · rows 4-5`. Every amount in the claim must match the cited records or a computed total. Claims that fail are **withheld** and listed with the reason.
 - **Claims are labelled** *Allegation* (what someone says), *Checked record*, *Calculation*, *Hypothesis* or *Gap*.
 - **It answers "insufficient" when the records cannot settle a question.** For example, "who controls the receiving account?" gets that answer.
 - Evidence text is fenced as untrusted data, so instructions hidden in a screenshot are not followed. The test variant `injection_chat.png` covers this.
 
 ## Main features
 
-- **Citizen portal** (`/my`): chat intake in Tamil, English or Tanglish, sharing one autosaved draft with a manual form. Suggestions offer **Apply / Edit / Dismiss**. Uploads show progress and previews, and submission needs a synthetic-data confirmation. Citizens get status tracking, can reply to clarification questions and can download an acknowledgement. Settings offer larger text, high contrast and assisted entry.
-- **Investigator workspace** (`/cases/:ref`), with these tabs:
-  - Overview: the reported figure next to the calculated one, plus **Show calculation**.
-  - Evidence: a PDF viewer (pdf.js), image zoom, CSV rows with highlighting, and accept, correct or reject for each extracted field (a reason is required to correct or reject).
-  - Transactions: duplicates are counted once and conflicts need a resolution.
-  - Timeline: dated events are kept apart from uncertain ones.
-  - Link graph: solid lines are verified links and dashed lines are hypotheses, with an accessible table view.
-  - Ask CyberKaaval: threads, citation chips that open the source panel, retry, stop, copy with citations, feedback, and add to report.
-  - Reports and Activity.
-- **Review workflow**: Draft â†’ Submitted â†’ In review â‡„ Awaiting clarification â†’ Pending approval â†’ Approved for demo (or Returned). A reviewer cannot approve their own report, and an approval applies to one exact version (content hash). Reports are bilingual and rendered to PDF by headless Chromium, with "DRAFT Â· SYNTHETIC DATA" on every page.
+- **Citizen view**: chat intake in Tamil, English or Tanglish next to an autosaved form, with suggestions to apply or dismiss. File upload, a synthetic-data confirmation, status tracking with history, replies to clarification questions, and a downloadable acknowledgement. Tamil/English switch, larger text and high contrast on every page.
+- **Investigator workspace**, with these tabs:
+  - Overview: reported loss, net outflow and the difference, plus **Show calculation** and the items still needing review.
+  - Evidence: each file's extracted values, with accept, correct or reject (a reason is required) and retry or cancel for analysis.
+  - Transactions: the ledger (out − in = net), each row with source chips such as `E03 · row 4` that open the original with that row highlighted.
+  - Timeline and Link graph: records linked to the files they came from, as a graph or an accessible table, with a "ledger matches only" filter.
+  - Ask CyberKaaval: suggested questions, threads you can rename or delete, answers whose every claim is labelled and cited, and helpful/incorrect feedback.
+  - Reports: write the report, submit, compare revisions, approve or return, export PDF. Activity: the audit history.
+- **Review workflow**: Draft → Submitted → In review ⇄ Awaiting clarification → Pending approval → Approved for demo (or Returned). A reviewer cannot approve their own report, and an approval applies to one exact version (content hash). Reports are bilingual and rendered to PDF by headless Chromium, with "DRAFT · SYNTHETIC DATA" on every page.
 - **Security**: Argon2 passwords, session plus CSRF or Bearer auth, the same 404 for "missing" and "not yours", rate limits, content sniffing and size, page and pixel limits on uploads, a path-traversal guard, and an audit trail.
 
 ## Checks run
@@ -117,7 +140,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 | UI typecheck + build | `cd frontend; npm run build` (`tsc && vite build`) | Succeeds |
 | UI against the live API | Adapter script in the browser: citizen intake and submission with a file, Gemini extraction, field accept and correct, notes, clarification round trip, Ask with sources, report submit, return, resubmit, approve, PDF export | All steps passed |
 | Classic UI tests | `cd frontend-classic; npm test` | **7 passed** |
-| Browser walk-through | Main flows at 390, 768 and ~1200 px | See [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) |
+| Browser walk-through (classic UI) | Main flows at 390, 768 and ~1200 px | See [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) |
 
 Measurements and their limits are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md). The three-minute pitch flow is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
@@ -128,3 +151,13 @@ Measurements and their limits are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 - Rate limits are kept in memory and reset when the server restarts.
 - The local Q&A engine covers the sample-case question intents. Other questions return a "partial" or "insufficient" answer that is honest about the gap but less helpful.
 - Docker files are untested (see above).
+- In the new UI, citizens see their uploaded file names but cannot reopen the originals; investigators can.
+- In live mode the UI asks for confirmation in a browser dialog before sending anything to Gemini.
+
+## Recent changes
+
+| Date | Change |
+|---|---|
+| 28 Dec 2026 | New UI is the main frontend (`frontend/`, port 3000); the first UI is kept as `frontend-classic/`. Reports can carry the investigator's own text, printed in the PDF. |
+| 28 Dec 2026 | Demo trimmed to three accounts (citizen, investigator, reviewer); the second investigator, read-only viewer and CK-DEMO-002 were removed. |
+| 28 Dec 2026 | Live Gemini switched to `gemini-3.5-flash-lite`, with a retry on 503 overloads, Tamil answers enforced, and cited totals. Citizens can delete drafts. |
