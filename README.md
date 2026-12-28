@@ -134,7 +134,7 @@ The mode never switches by itself. If a live call fails (missing key, timeout, r
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `cd backend; python -m pytest -q` | **54 passed** |
+| Backend tests | `cd backend; python -m pytest -q` | **55 passed** |
 | Backend lint | `python -m ruff check .` | All checks passed |
 | UI typecheck + build | `cd frontend; npm run build` (`tsc && vite build`) | Succeeds |
 | UI against the live API | Adapter script in the browser: citizen intake and submission with a file, Gemini extraction, field accept and correct, notes, clarification round trip, Ask with sources, report submit, return, resubmit, approve, PDF export | All steps passed |

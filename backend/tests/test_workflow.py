@@ -229,3 +229,13 @@ def test_citizen_adds_file_after_submission(client):
     up = client.post(f"/api/my/cases/{ref}/files", headers=h, data={"confirm_synthetic": "true"}, files=[("files", ("later.txt", b"fictional later note DEMO-9", "text/plain"))]).json()
     assert up["results"][0]["ok"] and [f["filename"] for f in up["case"]["files"]] == ["later.txt"]
     assert any("added 1 file" in x["note"] for x in up["case"]["status_history"])
+
+
+def test_empty_file_refused_in_draft(client):
+    """An empty file must be refused at upload, not accepted and then block submission."""
+    h = login(client, "citizen")
+    d = client.post("/api/drafts", headers=h).json()
+    r = client.post(f"/api/drafts/{d['id']}/files", headers=h, files=[("files", ("empty.txt", b"", "text/plain"))]).json()
+    assert r["results"][0]["ok"] is False and r["results"][0]["error"]["code"] == "empty_file"
+    assert r["draft"]["attachments"] == []
+    client.delete(f"/api/drafts/{d['id']}", headers=h)

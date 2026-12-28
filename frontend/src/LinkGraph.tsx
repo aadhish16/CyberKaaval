@@ -257,8 +257,8 @@ export function LinkGraph({
               </tr>
             </thead>
             <tbody>
-              {results.map(({ node: n, links }) => (
-                <tr key={n.s}>
+              {results.map(({ node: n, links }, ri) => (
+                <tr key={n.s + ":" + ri}>
                   <td>
                     <button className="chip" onClick={() => source(n.s)}>
                       {n.s}
@@ -272,10 +272,10 @@ export function LinkGraph({
                   </td>
                   <td>
                     {links.length
-                      ? links.map((l) => (
+                      ? links.map((l, li) => (
                           <button
                             className="chip"
-                            key={l.s}
+                            key={l.s + ":" + li}
                             onClick={() => source(l.s)}
                           >
                             {supportLabel(l)} · {l.s} ·{" "}
@@ -346,11 +346,12 @@ export function LinkGraph({
                       </span>
                     </button>
                     <div className="ln-branches">
-                      {[...branches.values()].map(({ records, links }) => {
+                      {[...branches.entries()].map(([branchKey, { records, links }]) => {
                         const first = records[0],
                           { e, s } = first;
                         const grouped = records.length > 1;
-                        const id = file.eid + ":" + s;
+                        // a branch is unique by its group key; two branches can start at the same source
+                        const id = file.eid + ":" + branchKey;
                         const open = expanded === id;
                         const RecordIcon =
                           (
@@ -361,7 +362,7 @@ export function LinkGraph({
                             } as Record<string, typeof FileText>
                           )[e.direction] || MessageSquare;
                         return (
-                          <div className="ln-branch" key={s}>
+                          <div className="ln-branch" key={branchKey}>
                             <div
                               className="ln-record"
                               data-review={e.decision !== "checked"}
@@ -396,10 +397,10 @@ export function LinkGraph({
                               </button>
                               {grouped && open && (
                                 <div className="ln-items">
-                                  {records.map((n) => (
+                                  {records.map((n, ni) => (
                                     <button
                                       className="link"
-                                      key={n.s}
+                                      key={n.s + ":" + ni}
                                       aria-pressed={selected === n.s}
                                       onClick={() => source(n.s)}
                                     >
@@ -411,9 +412,9 @@ export function LinkGraph({
                             </div>
                             {!!links.length && (
                               <div className="ln-support">
-                                {links.map((l) => (
+                                {links.map((l, li) => (
                                   <div
-                                    key={l.s}
+                                    key={l.s + ":" + li}
                                     data-review={
                                       l.e.decision !== "checked" ||
                                       e.decision !== "checked"

@@ -136,6 +136,8 @@ async def add_draft_files(draft_id: int, request: Request, files: list[UploadFil
         try:
             if len(raw) > s.max_file_mb * 1024 * 1024:
                 raise HTTPException(413, detail={"code": "file_too_large", "message": f"{name} exceeds {s.max_file_mb} MB."})
+            if not raw:  # checked here too, or the draft keeps a file that later blocks submission
+                raise HTTPException(422, detail={"code": "empty_file", "message": f"{name} is empty."})
             kind = sniff(raw, name)
         except HTTPException as exc:
             results.append({"filename": name, "ok": False, "error": exc.detail})

@@ -1294,6 +1294,10 @@ function Workspace({
       scale(1);
     });
   }
+  /** A list of source chips, each source once (a key must be unique among siblings). */
+  function chips(list: string[]) {
+    return [...new Set(list)].map(chip);
+  }
   function chip(s: string) {
     return (
       <button className="chip" key={s} onClick={() => source(s)}>
@@ -1663,8 +1667,8 @@ function Workspace({
               <p>
                 INR · Receipts corroborate transfers and do not add to totals.
               </p>
-              {l.rows.map((x) => (
-                <div key={x.source} className="record">
+              {l.rows.map((x, i) => (
+                <div key={x.source + ":" + i} className="record">
                   <div className="bar">
                     {x.date} · {x.reference}
                     <strong>
@@ -1672,9 +1676,9 @@ function Workspace({
                     </strong>
                   </div>
                   {chip(x.source)}
-                  {x.receipts.map(chip)}
+                  {chips(x.receipts)}
                   {x.duplicates.length > 0 && (
-                    <>Duplicates {x.duplicates.map(chip)}</>
+                    <>Duplicates {chips(x.duplicates)}</>
                   )}
                 </div>
               ))}
@@ -1692,8 +1696,9 @@ function Workspace({
             <article>
               <h3>Chronology · Asia/Kolkata</h3>
               {kinds}
-              {chronology.map(({ e, s }) => (
-                <div key={s} className="record">
+              {chronology.map(({ e, s }, i) => (
+                // two values can come from the same page, so the source alone is not a unique key
+                <div key={s + ":" + i} className="record">
                   {e.date || "Uncertain date"} · {e.direction} · {e.decision}
                   <p>{e.text}</p>
                   {chip(s)}
@@ -1781,7 +1786,7 @@ function Workspace({
                       {claims.map((x, i) => (
                         <div key={i}>
                           <p>{x.text}</p>
-                          {x.sources.map(chip)}
+                          {chips(x.sources)}
                         </div>
                       ))}
                       <div className="bar">
@@ -1878,7 +1883,7 @@ function Workspace({
               ) : (
                 <pre>{c.report || "No submitted report"}</pre>
               )}
-              {l.rows.map((x) => chip(x.source))}
+              {chips(l.rows.map((x) => x.source))}
               {role === "reviewer" && c.status === "Pending approval" && (
                 <>
                   <textarea
